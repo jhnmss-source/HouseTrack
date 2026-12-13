@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Receipts</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <h2>HouseTrack</h2>
+      <span>Owner</span>
+    </div>
+    <nav>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="units.html">Units and Properties</a>
+      <a href="tenants.html">Tenants and Contracts</a>
+      <a href="receipts.html" class="active">Payments</a>
+      <a href="#">Repair Requests</a>
+      <a href="#">Reports</a>
+    </nav>
+    <button id="logoutButton" class="logout">Log out</button>
+  </aside>
+
+  <main class="content">
+    <h1>Receipts</h1>
+
+    <div class="toolbar" style="margin-top: 18px;">
+      <input id="q" placeholder="Search receipt no., tenant, or unit">
+      <select id="method">
+        <option value="">All methods</option>
+        <option>Cash</option>
+        <option>GCash</option>
+        <option>Bank Transfer</option>
+      </select>
+      <label class="date-label">From <input id="from" type="date"></label>
+      <label class="date-label">To <input id="to" type="date"></label>
+      <button class="btn btn-primary" onclick="load()">Filter</button>
+      <button class="btn btn-outline" onclick="clearFilters()">Clear</button>
+    </div>
+    <p id="msg" class="form-msg"></p>
+
+    <section class="panel">
+      <table>
+        <thead>
+          <tr><th>Receipt no.</th><th>Tenant</th><th>Unit</th><th>For</th><th>Amount</th><th>Method</th><th>Payment date</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+    </section>
+  </main>
+
+<script>
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDate(s) {
+  return s ? new Date(s).toLocaleDateString() : '';
+}
+
+async function load() {
+  const params = new URLSearchParams();
+  ['q', 'method', 'from', 'to'].forEach(id => {
+    const v = document.getElementById(id).value.trim();
+    if (v) params.set(id, v);
+  });
+  const res = await fetch('/api/receipts?' + params.toString());
+  if (res.redirected) { window.location = '/login.html'; return; }
+  const data = await res.json();
+  if (data.error) {
+    document.getElementById('msg').textContent = data.error;
+    return;
+  }
+  document.getElementById('msg').textContent = '';
+  if (!data.length) {
+    document.getElementById('list').innerHTML = '<tr><td colspan="8" class="empty">No receipts found.</td></tr>';
+    return;
+  }
+  document.getElementById('list').innerHTML = data.map(r => `
+    <tr>
+      <td>${esc(r.receipt_number)}</td>
+      <td>${esc(r.tenant_name)}</td>
+      <td>${esc(r.unit_name)}</td>
+      <td>${esc(r.due_description)}</td>
+      <td>PHP ${Number(r.amount).toFixed(2)}</td>
+      <td>${esc(r.method)}</td>
+      <td>${esc(fmtDate(r.payment_date))}</td>
+      <td><a href="/receipt.html?id=${encodeURIComponent(r.receipt_id)}">View / Print</a></td>
+    </tr>`).join('');
+}
+
+function clearFilters() {
+  ['q', 'method', 'from', 'to'].forEach(id => document.getElementById(id).value = '');
+  load();
+}
+
+document.getElementById('logoutButton').addEventListener('click', async () => {
+  const response = await fetch('/auth/logout', { method: 'POST' });
+  if (response.ok) window.location.href = '/login.html';
+});
+
+load();
+</script>
+</body>
+</html>

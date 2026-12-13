@@ -79,3 +79,49 @@ body:has(.login-container) { display: flex; justify-content: center; align-items
 .badge.vacant { background: #f6e7b8; color: #8a6d1d; }
 .badge.repair { background: #fbe3cf; color: #a5561c; }
 .badge.paid, .badge.active { background: #d8efe3; color: #17694f; }
+/* CONTRACTS & RECEIPTS */
+a.tab { text-decoration: none; display: inline-block; }
+.form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4b5550; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.panel-head h2 { margin-bottom: 0; }
+.note { margin-top: 10px; font-size: 13px; color: #6b7470; }
+.badge.ended { background: #e6e4dc; color: #4b5550; }
+.badge.terminated { background: #f9dcdc; color: #b3412f; }
+.panel td a { color: #17694f; font-weight: 600; text-decoration: none; }
+.panel td a:hover { text-decoration: underline; }
+.toolbar .date-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4b5550; }
+.toolbar .date-label input { width: auto; }
+
+/* SINGLE RECEIPT */
+.receipt-page { max-width: 560px; margin: 40px auto; padding: 0 20px; }
+.back-link { display: inline-block; margin-bottom: 14px; font-size: 14px; color: #17694f; text-decoration: none; font-weight: 600; }
+.back-link:hover { text-decoration: underline; }
+.receipt-card { background: #fff; border: 1px solid #e3e1da; border-radius: 8px; overflow: hidden; }
+.receipt-header { background: #14382d; color: #fff; padding: 20px 24px; }
+.receipt-header h1 { font-size: 22px; }
+.receipt-header p { font-size: 13px; color: #9fb8ad; margin-top: 2px; }
+.receipt-table { width: 100%; border-collapse: collapse; }
+.receipt-table th { text-align: left; width: 40%; font-size: 13px; font-weight: normal; color: #6b7470; padding: 10px 24px; border-bottom: 1px solid #efede7; }
+.receipt-table td { font-size: 14px; padding: 10px 24px; border-bottom: 1px solid #efede7; }
+.receipt-table tr.total th, .receipt-table tr.total td { font-size: 16px; font-weight: 700; color: #17694f; background: #eef5f1; }
+.receipt-table tr:last-child th, .receipt-table tr:last-child td { border-bottom: none; }
+.receipt-card .error { padding: 0 24px 16px; }
+.receipt-actions { margin-top: 16px; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .receipt-page { margin: 0 auto; }
+  .receipt-card { border-color: #999; }
+  .receipt-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* STATUS PAGES (403, 404, locked, session ended) */
+body:has(.status-card) { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; background: #14382d; }
+.status-card { width: 100%; max-width: 400px; background: #fff; padding: 36px 30px 30px; border-radius: 8px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.status-card .brand-name { font-size: 13px; font-weight: 600; color: #17694f; letter-spacing: .5px; margin-bottom: 18px; }
+.status-card .code { font-size: 52px; font-weight: 700; color: #17694f; line-height: 1; margin-bottom: 8px; }
+.status-card h1 { font-size: 22px; color: #1f2a26; margin-bottom: 8px; }
+.status-card p { font-size: 14px; color: #6b7470; margin-bottom: 22px; }
+.status-card .btn { display: inline-block; text-decoration: none; }
+.error:empty, .form-msg:empty { display: none; }
+.toolbar input#q { width: 280px; }
