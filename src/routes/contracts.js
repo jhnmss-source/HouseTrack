@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../db').promise();
+const db = require('../db');
 
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
