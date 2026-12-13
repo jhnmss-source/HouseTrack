@@ -125,3 +125,39 @@ body:has(.status-card) { display: flex; justify-content: center; align-items: ce
 .status-card .btn { display: inline-block; text-decoration: none; }
 .error:empty, .form-msg:empty { display: none; }
 .toolbar input#q { width: 280px; }
+
+/* REPAIR REQUESTS */
+body.is-tenant .staff-only, body.is-staff .tenant-only { display: none; }
+.form-grid .span-all { grid-column: 1 / -1; }
+.form-grid textarea { padding: 9px 12px; border: 1px solid #d6cfaa; border-radius: 5px; font-size: 14px; font-family: inherit; color: #1f2a26; resize: vertical; }
+.form-grid textarea:focus { outline: none; border-color: #17694f; box-shadow: 0 0 0 3px rgba(23,105,79,.18); }
+.panel td .sub { font-size: 12px; color: #6b7470; margin-top: 3px; max-width: 360px; }
+.panel td .note-line { color: #17694f; }
+.badge.prio-low { background: #e6e4dc; color: #4b5550; }
+.badge.prio-medium { background: #dbe7f7; color: #2f5d8a; }
+.badge.prio-high { background: #fbe3cf; color: #a5561c; }
+.badge.prio-urgent { background: #f9dcdc; color: #b3412f; }
+.badge.st-pending { background: #f6e7b8; color: #8a6d1d; }
+.badge.st-in-progress { background: #dbe7f7; color: #2f5d8a; }
+.badge.st-resolved { background: #d8efe3; color: #17694f; }
+.badge.st-rejected { background: #e6e4dc; color: #4b5550; }
+.card.card-alert { border-color: #e8b4ac; background: #fdf3f1; }
+.card.card-alert p { color: #b3412f; }
+
+/* REPORTS */
+.page-sub { font-size: 14px; color: #6b7470; margin-top: 4px; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 20px; }
+.bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 220px; padding: 16px 14px 10px; background: #fff; border: 1px solid #e3e1da; border-radius: 6px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.bar { width: 100%; max-width: 44px; background: #17694f; border-radius: 4px 4px 0 0; }
+.bar-col:hover .bar { background: #12573f; }
+.bar-value { font-size: 11px; color: #4b5550; margin-bottom: 4px; white-space: nowrap; }
+.bar-label { font-size: 12px; color: #6b7470; margin-top: 6px; }
+.bar-chart .empty { margin: auto; color: #6b7470; font-size: 14px; }
+@media print {
+  .sidebar { display: none; }
+  .content { margin-left: 0; padding: 0; }
+  .report-content .panel { break-inside: avoid; }
+  .bar, .badge, .card-alert { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.badge { white-space: nowrap; }
