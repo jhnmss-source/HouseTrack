@@ -30,11 +30,15 @@ app.use('/auth', authRoutes);
 app.use('/api/tenants', require('./routes/tenants'));
 app.use('/api/units', require('./routes/units'));
 app.use('/api/contracts', requireRole('Owner'), require('./routes/contracts'));
+app.use('/api/receipts', require('./routes/receipts'));
 
 // Protected page (must be BEFORE static files)
 app.get('/dashboard.html', requireLogin, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
+=======
+app.use('/api/receipts', require('./routes/receipts'));
+>>>>>>> 7e6f6075f44ee73919c581e86a002233c84221fd
 
 // Public files
 app.use(express.static(path.join(__dirname, 'public')));
