@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Repair Requests</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <h2>HouseTrack</h2>
+      <span id="roleLabel">Owner</span>
+    </div>
+    <nav>
+      <a href="dashboard.html" class="staff-only">Dashboard</a>
+      <a href="units.html" class="staff-only">Units and Properties</a>
+      <a href="tenants.html" class="staff-only">Tenants and Contracts</a>
+      <a href="receipts.html" class="staff-only">Payments</a>
+      <a href="repairs.html" class="active">Repair Requests</a>
+      <a href="reports.html" class="staff-only">Reports</a>
+    </nav>
+    <button id="logoutButton" class="logout">Log out</button>
+  </aside>
+
+  <main class="content">
+    <h1>Repair Requests</h1>
+
+    <div class="cards" id="summary"></div>
+
+    <div class="toolbar" style="margin-top: 20px;">
+      <input id="q" placeholder="Search title, tenant, or unit">
+      <select id="status">
+        <option value="">All statuses</option>
+        <option>Pending</option>
+        <option>In Progress</option>
+        <option>Resolved</option>
+        <option>Rejected</option>
+      </select>
+      <select id="priority">
+        <option value="">All priorities</option>
+        <option>Urgent</option>
+        <option>High</option>
+        <option>Medium</option>
+        <option>Low</option>
+      </select>
+      <button class="btn btn-outline" onclick="load()">Filter</button>
+      <button class="btn btn-primary tenant-only" onclick="openNewForm()">New request</button>
+    </div>
+
+    <!-- Tenant: submit a request -->
+    <div class="form-panel" id="newPanel">
+      <h3>New repair request</h3>
+      <div class="form-grid">
+        <label>Unit <select id="newUnit"></select></label>
+        <label>Priority
+          <select id="newPriority">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+            <option>Urgent</option>
+          </select>
+        </label>
+        <label class="span-all">Title <input id="newTitle" maxlength="120" placeholder="e.g. Leaking kitchen faucet"></label>
+        <label class="span-all">What's the problem?
+          <textarea id="newDesc" rows="3" placeholder="Describe the problem and where it is"></textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="submitRequest()">Submit request</button>
+        <button class="btn btn-outline" onclick="closePanels()">Cancel</button>
+      </div>
+      <p id="newMsg" class="form-msg"></p>
+    </div>
+
+    <!-- Owner/Admin: update status -->
+    <div class="form-panel" id="statusPanel">
+      <h3 id="statusTitle">Update request</h3>
+      <div class="form-grid">
+        <label>Status
+          <select id="newStatus">
+            <option>Pending</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+            <option>Rejected</option>
+          </select>
+        </label>
+        <label class="span-all">Notes (required when resolving or rejecting)
+          <textarea id="notes" rows="3" placeholder="What was done, or why it was rejected"></textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveStatus()">Save</button>
+        <button class="btn btn-outline" onclick="closePanels()">Cancel</button>
+      </div>
+      <p id="statusMsg" class="form-msg"></p>
+    </div>
+
+    <p id="msg" class="form-msg"></p>
+
+    <section class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Request</th>
+            <th class="staff-only">Tenant</th>
+            <th>Unit</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th class="staff-only">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+    </section>
+  </main>
+
+<script>
+let role = 'Owner';
+let requests = [];
+let editingId = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDate(s) {
+  return s ? new Date(s).toLocaleDateString() : '';
+}
+
+function slug(s) {
+  return String(s).toLowerCase().replace(/\s+/g, '-');
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  if (res.status === 401) { location.href = '/session-ended.html'; throw new Error('401'); }
+  if (res.status === 403 && !options) { location.href = '/403.html'; throw new Error('403'); }
+  return res.json();
+}
+
+const isStaff = () => role !== 'Tenant';
+
+async function init() {
+  const o = await api('/api/repairs/options');
+  role = o.role;
+  document.getElementById('roleLabel').textContent = role;
+  document.body.classList.add(isStaff() ? 'is-staff' : 'is-tenant');
+  document.getElementById('newUnit').innerHTML = o.units.length
+    ? o.units.map(u => `<option value="${u.unit_id}">${esc(u.label)}</option>`).join('')
+    : '<option value="">No active rental</option>';
+  load();
+}
+
+function renderSummary() {
+  const count = s => requests.filter(r => r.status === s).length;
+  const urgent = requests.filter(r => r.priority === 'Urgent' && (r.status === 'Pending' || r.status === 'In Progress')).length;
+  document.getElementById('summary').innerHTML = `
+    <div class="card"><p>${count('Pending')}</p><h3>Pending</h3></div>
+    <div class="card"><p>${count('In Progress')}</p><h3>In progress</h3></div>
+    <div class="card"><p>${count('Resolved')}</p><h3>Resolved</h3></div>
+    <div class="card ${urgent ? 'card-alert' : ''}"><p>${urgent}</p><h3>Urgent and still open</h3></div>`;
+}
+
+async function load() {
+  const params = new URLSearchParams();
+  ['q', 'status', 'priority'].forEach(id => {
+    const v = document.getElementById(id).value.trim();
+    if (v) params.set(id, v);
+  });
+  const data = await api('/api/repairs?' + params.toString());
+  if (data.error) { document.getElementById('msg').textContent = data.error; return; }
+  document.getElementById('msg').textContent = '';
+  requests = data;
+  renderSummary();
+
+  const cols = isStaff() ? 7 : 5;
+  if (!data.length) {
+    document.getElementById('list').innerHTML = `<tr><td colspan="${cols}" class="empty">No repair requests found.</td></tr>`;
+    return;
+  }
+  document.getElementById('list').innerHTML = data.map(r => `
+    <tr>
+      <td>
+        <strong>${esc(r.title)}</strong>
+        <div class="sub">${esc(r.description)}</div>
+        ${r.resolution_notes ? `<div class="sub note-line">Note: ${esc(r.resolution_notes)}</div>` : ''}
+      </td>
+      <td class="staff-only">${esc(r.tenant_name)}</td>
+      <td>${esc(r.property_name)} - ${esc(r.unit_name)}</td>
+      <td><span class="badge prio-${slug(r.priority)}">${esc(r.priority)}</span></td>
+      <td><span class="badge st-${slug(r.status)}">${esc(r.status)}</span></td>
+      <td>${esc(fmtDate(r.created_at))}</td>
+      <td class="staff-only"><button class="btn btn-outline btn-sm" onclick="openStatus(${r.request_id})">Update</button></td>
+    </tr>`).join('');
+}
+
+function closePanels() {
+  document.getElementById('newPanel').classList.remove('open');
+  document.getElementById('statusPanel').classList.remove('open');
+  editingId = null;
+}
+
+function openNewForm() {
+  closePanels();
+  document.getElementById('newTitle').value = '';
+  document.getElementById('newDesc').value = '';
+  document.getElementById('newMsg').textContent = '';
+  document.getElementById('newPanel').classList.add('open');
+}
+
+async function submitRequest() {
+  const data = await api('/api/repairs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      unit_id: document.getElementById('newUnit').value,
+      priority: document.getElementById('newPriority').value,
+      title: document.getElementById('newTitle').value,
+      description: document.getElementById('newDesc').value
+    })
+  });
+  if (data.error) { document.getElementById('newMsg').textContent = data.error; return; }
+  closePanels();
+  load();
+}
+
+function openStatus(id) {
+  closePanels();
+  const r = requests.find(x => x.request_id === id);
+  editingId = id;
+  document.getElementById('statusTitle').textContent = 'Update: ' + r.title;
+  document.getElementById('newStatus').value = r.status;
+  document.getElementById('notes').value = r.resolution_notes || '';
+  document.getElementById('statusMsg').textContent = '';
+  document.getElementById('statusPanel').classList.add('open');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function saveStatus() {
+  const data = await api('/api/repairs/' + editingId + '/status', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      status: document.getElementById('newStatus').value,
+      resolution_notes: document.getElementById('notes').value
+    })
+  });
+  if (data.error) { document.getElementById('statusMsg').textContent = data.error; return; }
+  closePanels();
+  load();
+}
+
+document.getElementById('logoutButton').addEventListener('click', async () => {
+  const response = await fetch('/auth/logout', { method: 'POST' });
+  if (response.ok) window.location.href = '/login.html';
+});
+
+init();
+</script>
+</body>
+</html>

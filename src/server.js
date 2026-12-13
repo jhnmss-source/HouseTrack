@@ -31,6 +31,8 @@ app.use('/api/tenants', require('./routes/tenants'));
 app.use('/api/units', require('./routes/units'));
 app.use('/api/contracts', requireRole('Owner'), require('./routes/contracts'));
 app.use('/api/receipts', require('./routes/receipts'));
+app.use('/api/repairs', require('./routes/repairs'));
+app.use('/api/reports', require('./routes/reports'));
 
 // Protected page (must be BEFORE static files)
 app.get('/dashboard.html', requireLogin, (req, res) => {
