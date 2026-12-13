@@ -6,7 +6,7 @@ const db = require('../db');
 const router = express.Router();
 
 // LOGIN
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -15,21 +15,17 @@ router.post('/login', (req, res) => {
         });
     }
 
-    const sql = `
-        SELECT user_id, full_name, email,
-               password_hash, role, status
-        FROM users
-        WHERE email = ?
-        LIMIT 1
-    `;
+    try {
+        const sql = `
+            SELECT user_id, full_name, email,
+                   password_hash, role, status
+            FROM users
+            WHERE email = ?
+            LIMIT 1
+        `;
 
-    db.query(sql, [email.trim()], async (err, results) => {
-        if (err) {
-            console.error('Login database error:', err);
-            return res.status(500).json({
-                message: 'Database error.'
-            });
-        }
+        // Promise-based database query
+        const [results] = await db.query(sql, [email.trim()]);
 
         if (results.length === 0) {
             return res.status(401).json({
@@ -45,60 +41,58 @@ router.post('/login', (req, res) => {
             });
         }
 
-        try {
-            const isMatch = await bcrypt.compare(
-                password,
-                user.password_hash
-            );
+        // Verify password
+        const isMatch = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
 
-            if (!isMatch) {
-                return res.status(401).json({
-                    message: 'Invalid email or password.'
-                });
-            }
-
-            req.session.regenerate((err) => {
-                if (err) {
-                    console.error(err);
-                    return res.status(500).json({
-                        message: 'Unable to create session.'
-                    });
-                }
-
-                req.session.user = {
-                    user_id: user.user_id,
-                    full_name: user.full_name,
-                    email: user.email,
-                    role: user.role
-                };
-
-                req.session.save((err) => {
-                    if (err) {
-                        console.error(err);
-                        return res.status(500).json({
-                            message: 'Unable to save session.'
-                        });
-                    }
-
-                    res.json({
-                        message: 'Login successful!',
-                        redirect: '/dashboard.html'
-                    });
-                });
-            });
-
-        } catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: 'Authentication error.'
+        if (!isMatch) {
+            return res.status(401).json({
+                message: 'Invalid email or password.'
             });
         }
-    });
+
+        // Regenerate session
+        await new Promise((resolve, reject) => {
+            req.session.regenerate(err => {
+                if (err) reject(err);
+                else resolve();
+            });
+        });
+
+        req.session.user = {
+            user_id: user.user_id,
+            full_name: user.full_name,
+            email: user.email,
+            role: user.role
+        };
+
+        // Save session
+        await new Promise((resolve, reject) => {
+            req.session.save(err => {
+                if (err) reject(err);
+                else resolve();
+            });
+        });
+
+        res.json({
+            message: 'Login successful!',
+            redirect: '/dashboard.html'
+        });
+
+    } catch (error) {
+        console.error('Login error:', error);
+
+        res.status(500).json({
+            message: 'Authentication error.'
+        });
+    }
 });
 
 // LOGOUT
 router.post('/logout', (req, res) => {
-    req.session.destroy((err) => {
+    req.session.destroy(err => {
         if (err) {
             return res.status(500).json({
                 message: 'Logout failed.'
