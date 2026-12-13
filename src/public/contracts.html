@@ -8,125 +8,125 @@
 </head>
 <body>
 
-  <aside class="sidebar">
-    <div class="brand">
-      <h2>HouseTrack</h2>
-      <span>Owner</span>
-    </div>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="units.html">Units and Properties</a>
-      <a href="tenants.html" class="active">Tenants and Contracts</a>
-      <a href="receipts.html">Payments</a>
-      <a href="repairs.html">Repair Requests</a>
-      <a href="reports.html">Reports</a>
-    </nav>
-    <button id="logoutButton" class="logout">Log out</button>
-  </aside>
+  <aside class="sidebar" data-page="tenants"></aside>
 
   <main class="content">
     <h1>Tenants and Contracts</h1>
 
     <div class="tabs">
       <a class="tab" href="tenants.html">Tenants</a>
-      <a class="tab active" href="contracts.html">Contracts</a>
+      <a class="tab active" href="contracts.html" aria-current="page">Contracts</a>
     </div>
 
-    <div class="form-panel open">
+    <div class="toolbar">
+      <select id="statusFilter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option>Active</option>
+        <option>Ended</option>
+        <option>Terminated</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="openForm()">New contract</button>
+    </div>
+
+    <div class="form-panel" id="formPanel">
       <h3>New contract</h3>
       <div class="form-grid">
-        <label>Tenant <select id="tenant"></select></label>
-        <label>Unit <select id="unit" onchange="fillRent()"></select></label>
-        <label>Start date <input id="start" type="date"></label>
-        <label>End date <input id="end" type="date"></label>
-        <label>Monthly rent <input id="rent" type="number" placeholder="0.00"></label>
-        <label>Security deposit <input id="deposit" type="number" placeholder="0.00"></label>
-        <label>Due day (1-28) <input id="dueDay" type="number" value="5"></label>
+        <label>Tenant <span class="req">*</span> <select id="tenant"></select></label>
+        <label>Unit <span class="req">*</span> <select id="unit" onchange="fillRent()"></select></label>
+        <label>Start date <span class="req">*</span> <input id="start" type="date"></label>
+        <label>End date <span class="req">*</span> <input id="end" type="date"></label>
+        <label>Monthly rent (₱) <span class="req">*</span> <input id="rent" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Security deposit (₱) <input id="deposit" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Due day <span class="hint">(1–28)</span> <input id="dueDay" type="number" min="1" max="28" value="5"></label>
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" onclick="save()">Save contract</button>
+        <button class="btn btn-primary" id="saveBtn" onclick="save()">Save contract</button>
+        <button class="btn btn-outline" onclick="closeForm()">Cancel</button>
       </div>
       <p id="msg" class="form-msg"></p>
     </div>
 
     <section class="panel">
-      <div class="panel-head">
-        <h2>All contracts</h2>
-        <div class="toolbar">
-          <select id="statusFilter" onchange="load()">
-            <option value="">All statuses</option>
-            <option>Active</option>
-            <option>Ended</option>
-            <option>Terminated</option>
-          </select>
-        </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tenant</th><th>Unit</th><th>Start</th><th>End</th><th>Rent</th><th>Status</th><th class="actions">Actions</th></tr>
+          </thead>
+          <tbody id="list"></tbody>
+        </table>
       </div>
-      <table>
-        <thead>
-          <tr><th>Tenant</th><th>Unit</th><th>Start</th><th>End</th><th>Rent</th><th>Status</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="list"></tbody>
-      </table>
       <p class="note">Only one active contract is allowed per unit.</p>
     </section>
   </main>
 
+<script src="js/layout.js"></script>
 <script>
+const { esc, peso, fmtDate, skeleton, emptyRow, api, toast } = HT;
 let unitsData = [];
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-// Redirect sa error pages
-async function api(url, options) {
-  const res = await fetch(url, options);
-  if (res.status === 401) { location.href = '/session-ended.html'; throw new Error('401'); }
-  if (res.status === 403) { location.href = '/403.html'; throw new Error('403'); }
-  return res.json();
-}
+let contracts = [];
 
 async function loadOptions() {
   const o = await api('/api/contracts/options');
-  unitsData = o.units;
+  unitsData = o.units || [];
   document.getElementById('tenant').innerHTML =
     '<option value="">Select tenant</option>' +
-    o.tenants.map(t => `<option value="${t.tenant_id}">${esc(t.full_name)}</option>`).join('');
-  document.getElementById('unit').innerHTML =
-    '<option value="">Select vacant unit</option>' +
-    o.units.map(u => `<option value="${u.unit_id}">${esc(u.label)}</option>`).join('');
+    (o.tenants || []).map((t) => `<option value="${t.tenant_id}">${esc(t.full_name)}</option>`).join('');
+  document.getElementById('unit').innerHTML = unitsData.length
+    ? '<option value="">Select vacant unit</option>' +
+      unitsData.map((u) => `<option value="${u.unit_id}">${esc(u.label)}</option>`).join('')
+    : '<option value="">No vacant units</option>';
 }
 
 function fillRent() {
   const id = document.getElementById('unit').value;
-  const u = unitsData.find(x => String(x.unit_id) === id);
+  const u = unitsData.find((x) => String(x.unit_id) === id);
   if (u) document.getElementById('rent').value = u.monthly_rent;
 }
 
 async function load() {
+  const list = document.getElementById('list');
+  skeleton(list, 7, 3);
   const status = document.getElementById('statusFilter').value;
-  const rows = await api('/api/contracts?status=' + encodeURIComponent(status));
-  if (!rows.length) {
-    document.getElementById('list').innerHTML = '<tr><td colspan="7" class="empty">No contracts found.</td></tr>';
+  try {
+    const rows = await api('/api/contracts?status=' + encodeURIComponent(status));
+    if (rows.error) { list.innerHTML = emptyRow(7, rows.error); return; }
+    contracts = rows;
+  } catch {
+    list.innerHTML = emptyRow(7, 'Could not load contracts.');
     return;
   }
-  document.getElementById('list').innerHTML = rows.map(c => `
+  list.innerHTML = contracts.length ? contracts.map((c) => `
     <tr>
-      <td>${esc(c.tenant)}</td>
-      <td>${esc(c.property)} - ${esc(c.unit_name)}</td>
-      <td>${esc(c.start_date)}</td>
-      <td>${esc(c.end_date)}</td>
-      <td>PHP ${Number(c.monthly_rent).toFixed(2)}</td>
+      <td><strong>${esc(c.tenant)}</strong></td>
+      <td class="muted">${esc(c.property)} · ${esc(c.unit_name)}</td>
+      <td>${esc(fmtDate(c.start_date))}</td>
+      <td>${esc(fmtDate(c.end_date))}</td>
+      <td class="num">${peso(c.monthly_rent)}</td>
       <td><span class="badge ${esc(String(c.status).toLowerCase())}">${esc(c.status)}</span></td>
-      <td>${c.status === 'Active' ? `
+      <td class="actions">${c.status === 'Active' ? `
         <button class="btn btn-outline btn-sm" onclick="renew(${c.contract_id})">Renew</button>
         <button class="btn btn-outline btn-sm" onclick="endContract(${c.contract_id})">End</button>` : ''}
       </td>
-    </tr>`).join('');
+    </tr>`).join('')
+    : emptyRow(7, 'No contracts found.');
+}
+
+function openForm() {
+  document.getElementById('msg').textContent = '';
+  document.getElementById('formPanel').classList.add('open');
+  document.getElementById('tenant').focus();
+}
+
+function closeForm() {
+  ['tenant', 'unit', 'start', 'end', 'rent', 'deposit'].forEach((id) => document.getElementById(id).value = '');
+  document.getElementById('dueDay').value = 5;
+  document.getElementById('msg').textContent = '';
+  document.getElementById('formPanel').classList.remove('open');
 }
 
 async function save() {
+  const btn = document.getElementById('saveBtn');
   const body = {
     tenant_id: document.getElementById('tenant').value,
     unit_id: document.getElementById('unit').value,
@@ -136,39 +136,58 @@ async function save() {
     security_deposit: document.getElementById('deposit').value,
     due_day: document.getElementById('dueDay').value
   };
-  const data = await api('/api/contracts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  document.getElementById('msg').textContent = data.error || '';
-  if (!data.error) { await loadOptions(); load(); }
+  btn.disabled = true;
+  try {
+    const data = await api('/api/contracts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (data.error) { document.getElementById('msg').textContent = data.error; return; }
+    toast('Contract saved');
+    closeForm();
+    await loadOptions();
+    load();
+  } catch { /* toast already shown */ } finally {
+    btn.disabled = false;
+  }
 }
 
 async function renew(id) {
-  const end_date = prompt('New end date (YYYY-MM-DD):');
+  const c = contracts.find((x) => x.contract_id === id);
+  const end_date = await HT.prompt({
+    title: 'Renew contract',
+    message: c ? `${c.tenant} · currently ends ${fmtDate(c.end_date)}` : '',
+    confirmText: 'Renew',
+    input: { label: 'New end date', type: 'date', min: c ? c.end_date : '' }
+  });
   if (!end_date) return;
   const data = await api('/api/contracts/' + id + '/renew', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ end_date })
   });
-  document.getElementById('msg').textContent = data.error || '';
+  if (data.error) { toast(data.error, 'error'); return; }
+  toast('Contract renewed');
   load();
 }
 
 async function endContract(id) {
-  if (!confirm('End this contract? The unit will become vacant.')) return;
+  const c = contracts.find((x) => x.contract_id === id);
+  const ok = await HT.confirm({
+    title: 'End this contract?',
+    message: c ? `${c.property} · ${c.unit_name} will become vacant.` : 'The unit will become vacant.',
+    confirmText: 'End contract', danger: true
+  });
+  if (!ok) return;
   const data = await api('/api/contracts/' + id + '/end', { method: 'PUT' });
-  document.getElementById('msg').textContent = data.error || '';
+  if (data.error) { toast(data.error, 'error'); return; }
+  toast('Contract ended');
   await loadOptions();
   load();
 }
 
-document.getElementById('logoutButton').addEventListener('click', async () => {
-  const response = await fetch('/auth/logout', { method: 'POST' });
-  if (response.ok) window.location.href = '/login.html';
-});
+document.getElementById('statusFilter').addEventListener('change', load);
 
 loadOptions();
 load();

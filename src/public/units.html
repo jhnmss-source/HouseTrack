@@ -3,89 +3,84 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HouseTrack | Units and Properties</title>
+  <title>HouseTrack | Units</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-  <aside class="sidebar">
-    <div class="brand">
-      <h2>HouseTrack</h2>
-      <span>Owner</span>
-    </div>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="units.html" class="active">Units and Properties</a>
-      <a href="tenants.html">Tenants and Contracts</a>
-      <a href="receipts.html">Payments</a>
-      <a href="repairs.html">Repair Requests</a>
-      <a href="reports.html">Reports</a>
-    </nav>
-    <button id="logoutButton" class="logout">Log out</button>
-  </aside>
+  <aside class="sidebar" data-page="units"></aside>
 
   <main class="content">
     <h1>Units and Properties</h1>
 
-    <div class="tabs">
-      <button class="tab active">Units</button>
-      <button class="tab" disabled title="Not available yet">Properties</button>
+    <div class="tabs" role="tablist">
+      <button class="tab active" role="tab" aria-selected="true">Units</button>
+      <button class="tab" role="tab" disabled title="Not available yet">Properties</button>
     </div>
 
     <div class="toolbar">
-      <input id="search" placeholder="Search unit name">
-      <select id="filterStatus">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Search unit name" aria-label="Search unit name">
+      </div>
+      <select id="filterStatus" aria-label="Filter by status">
         <option value="">All statuses</option>
         <option>Vacant</option>
         <option>Occupied</option>
         <option>Under Repair</option>
       </select>
-      <button class="btn btn-outline" onclick="render()">Filter</button>
+      <span class="spacer"></span>
       <button class="btn btn-primary" onclick="openForm()">Add unit</button>
     </div>
 
     <div class="form-panel" id="formPanel">
       <h3 id="formTitle">Add unit</h3>
       <div class="form-grid">
-        <input id="property" type="number" placeholder="Property ID (1 or 2)">
-        <input id="name" placeholder="Unit name">
-        <input id="rent" type="number" step="0.01" placeholder="Monthly rent">
-        <select id="status">
-          <option>Vacant</option>
-          <option>Occupied</option>
-          <option>Under Repair</option>
-        </select>
-        <input id="description" placeholder="Description">
+        <label>Property <span class="req">*</span>
+          <select id="property"><option value="">Loading…</option></select>
+        </label>
+        <label>Unit name <span class="req">*</span>
+          <input id="name" placeholder="e.g. Room 2">
+        </label>
+        <label>Monthly rent (₱) <span class="req">*</span>
+          <input id="rent" type="number" step="0.01" min="0" placeholder="0.00">
+        </label>
+        <label>Status
+          <select id="status">
+            <option>Vacant</option>
+            <option>Occupied</option>
+            <option>Under Repair</option>
+          </select>
+        </label>
+        <label class="span-all">Description <span class="hint">(optional)</span>
+          <input id="description" placeholder="e.g. Second floor, with aircon">
+        </label>
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" onclick="save()">Save</button>
+        <button class="btn btn-primary" id="saveBtn" onclick="save()">Save</button>
         <button class="btn btn-outline" onclick="resetForm()">Cancel</button>
       </div>
       <p id="msg" class="form-msg"></p>
     </div>
 
     <section class="panel">
-      <table>
-        <thead>
-          <tr><th>Property</th><th>Unit</th><th>Description</th><th>Rent</th><th>Status</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="list"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Property</th><th>Unit</th><th>Description</th><th>Rent</th><th>Status</th><th class="actions">Actions</th></tr>
+          </thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
+<script src="js/layout.js"></script>
 <script>
+const { esc, peso, skeleton, emptyRow, api, toast } = HT;
 let editId = null;
 let units = [];
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function peso(n) {
-  return '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 });
-}
+let properties = [];
 
 function badgeClass(status) {
   const s = String(status || '').toLowerCase();
@@ -94,40 +89,54 @@ function badgeClass(status) {
   return 'repair';
 }
 
-async function api(url, options) {
-  const res = await fetch(url, options);
-  if (res.redirected) { window.location = '/login.html'; return null; }
-  return res.json();
+function propertyName(id) {
+  const p = properties.find((x) => x.property_id === Number(id));
+  return p ? p.name : 'Property ' + id;
+}
+
+async function loadProperties() {
+  try {
+    const data = await api('/api/units/properties');
+    properties = Array.isArray(data) ? data : [];
+  } catch { properties = []; }
+  document.getElementById('property').innerHTML = '<option value="">Select property</option>' +
+    properties.map((p) => `<option value="${p.property_id}">${esc(p.name)}</option>`).join('');
 }
 
 async function load() {
-  const data = await api('/api/units');
-  if (!data) return;
-  units = data;
+  skeleton(document.getElementById('list'), 6);
+  try {
+    const data = await api('/api/units');
+    if (data.error) { document.getElementById('list').innerHTML = emptyRow(6, data.error); return; }
+    units = data;
+  } catch {
+    document.getElementById('list').innerHTML = emptyRow(6, 'Could not load units.');
+    return;
+  }
   render();
 }
 
 function render() {
   const q = document.getElementById('search').value.trim().toLowerCase();
   const st = document.getElementById('filterStatus').value;
-  const rows = units.filter(u =>
+  const rows = units.filter((u) =>
     (!q || String(u.unit_name).toLowerCase().includes(q)) &&
     (!st || u.status === st)
   );
 
-  document.getElementById('list').innerHTML = rows.length ? rows.map(u => `
+  document.getElementById('list').innerHTML = rows.length ? rows.map((u) => `
     <tr>
-      <td>${esc(u.property_id)}</td>
-      <td>${esc(u.unit_name)}</td>
-      <td>${esc(u.description)}</td>
-      <td>${peso(u.monthly_rent)}</td>
-      <td><span class="badge ${badgeClass(u.status)}">${esc(String(u.status).toUpperCase())}</span></td>
-      <td>
+      <td class="muted">${esc(propertyName(u.property_id))}</td>
+      <td><strong>${esc(u.unit_name)}</strong></td>
+      <td class="muted">${esc(u.description)}</td>
+      <td class="num">${peso(u.monthly_rent)}</td>
+      <td><span class="badge ${badgeClass(u.status)}">${esc(u.status)}</span></td>
+      <td class="actions">
         <button class="btn btn-outline btn-sm" onclick="edit(${u.unit_id})">Edit</button>
         <button class="btn btn-outline btn-sm" onclick="archive(${u.unit_id})">Archive</button>
       </td>
     </tr>`).join('')
-    : '<tr><td colspan="6" class="empty">No units found.</td></tr>';
+    : emptyRow(6, units.length ? 'No units match your search.' : 'No units yet. Add your first one.');
 }
 
 function openForm() {
@@ -137,6 +146,7 @@ function openForm() {
 }
 
 async function save() {
+  const btn = document.getElementById('saveBtn');
   const body = {
     property_id: document.getElementById('property').value,
     unit_name: document.getElementById('name').value.trim(),
@@ -144,19 +154,24 @@ async function save() {
     status: document.getElementById('status').value,
     description: document.getElementById('description').value.trim()
   };
-  const data = await api(editId ? '/api/units/' + editId : '/api/units', {
-    method: editId ? 'PUT' : 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  if (!data) return;
-  const failed = !!data.error || /required|must|exists|not exist|not found|error/i.test(data.message || '');
-  document.getElementById('msg').textContent = failed ? (data.error || data.message) : '';
-  if (!failed) { resetForm(); load(); }
+  btn.disabled = true;
+  try {
+    const data = await api(editId ? '/api/units/' + editId : '/api/units', {
+      method: editId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (data.error) { document.getElementById('msg').textContent = data.error; return; }
+    toast(editId ? 'Unit updated' : 'Unit added');
+    resetForm();
+    load();
+  } catch { /* toast already shown */ } finally {
+    btn.disabled = false;
+  }
 }
 
 function edit(id) {
-  const u = units.find(x => x.unit_id === id);
+  const u = units.find((x) => x.unit_id === id);
   if (!u) return;
   editId = u.unit_id;
   document.getElementById('formTitle').textContent = 'Edit unit';
@@ -167,33 +182,38 @@ function edit(id) {
   document.getElementById('description').value = u.description || '';
   document.getElementById('msg').textContent = '';
   const panel = document.getElementById('formPanel');
-  panel.classList.add('open');
-  panel.scrollIntoView({ behavior: 'smooth' });
+  panel.classList.remove('open'); void panel.offsetWidth; panel.classList.add('open');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function resetForm() {
   editId = null;
   document.getElementById('formTitle').textContent = 'Add unit';
-  ['property','name','rent','description'].forEach(id => document.getElementById(id).value = '');
+  ['property', 'name', 'rent', 'description'].forEach((id) => document.getElementById(id).value = '');
   document.getElementById('status').value = 'Vacant';
   document.getElementById('msg').textContent = '';
   document.getElementById('formPanel').classList.remove('open');
 }
 
 async function archive(id) {
-  if (!confirm('Archive this unit?')) return;
-  await api('/api/units/' + id + '/archive', { method: 'PATCH' });
+  const u = units.find((x) => x.unit_id === id);
+  const ok = await HT.confirm({
+    title: `Archive ${u ? u.unit_name : 'this unit'}?`,
+    message: 'It will be hidden from the list. You can’t undo this here.',
+    confirmText: 'Archive', danger: true
+  });
+  if (!ok) return;
+  const data = await api('/api/units/' + id + '/archive', { method: 'PATCH' });
+  if (data.error) { toast(data.error, 'error'); return; }
+  toast('Unit archived');
   load();
 }
 
-document.getElementById('search').addEventListener('keydown', e => { if (e.key === 'Enter') render(); });
+// Filters update the list right away
+document.getElementById('search').addEventListener('input', render);
+document.getElementById('filterStatus').addEventListener('change', render);
 
-document.getElementById('logoutButton').addEventListener('click', async () => {
-  const response = await fetch('/auth/logout', { method: 'POST' });
-  if (response.ok) window.location.href = '/login.html';
-});
-
-load();
+loadProperties().then(load);
 </script>
 </body>
 </html>

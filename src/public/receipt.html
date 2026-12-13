@@ -12,8 +12,13 @@
 
     <div class="receipt-card">
       <div class="receipt-header">
-        <h1>HouseTrack</h1>
-        <p>Official Receipt</p>
+        <span class="app-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+        </span>
+        <div>
+          <h1>HouseTrack</h1>
+          <p>Official Receipt</p>
+        </div>
       </div>
       <p id="msg" class="error"></p>
 
@@ -42,22 +47,27 @@ function set(id, value) {
 }
 
 function fmtDate(s) {
-  return s ? new Date(s).toLocaleDateString() : '';
+  if (!s) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const d = m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s);
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 async function load() {
+  const msg = document.getElementById('msg');
   const id = new URLSearchParams(location.search).get('id');
-  if (!id) {
-    document.getElementById('msg').textContent = 'No receipt selected.';
+  if (!id) { msg.textContent = 'No receipt selected.'; return; }
+
+  let res;
+  try { res = await fetch('/api/receipts/' + encodeURIComponent(id)); } catch {
+    msg.textContent = 'Unable to connect to the server.';
     return;
   }
-  const res = await fetch('/api/receipts/' + encodeURIComponent(id));
-  if (res.redirected) { window.location = '/login.html'; return; }
+  if (res.redirected) { window.location = res.url; return; }
+  if (res.status === 401) { window.location = '/session-ended.html'; return; }
   const r = await res.json();
-  if (r.error) {
-    document.getElementById('msg').textContent = r.error;
-    return;
-  }
+  if (r.error) { msg.textContent = r.error; return; }
+
   set('number', r.receipt_number);
   set('issued', fmtDate(r.issued_at));
   set('tenant', r.tenant_name);
@@ -65,8 +75,8 @@ async function load() {
   set('due', r.due_description);
   set('paydate', fmtDate(r.payment_date));
   set('method', r.method);
-  set('ref', r.reference_number || '-');
-  set('amount', 'PHP ' + Number(r.amount).toFixed(2));
+  set('ref', r.reference_number || '—');
+  set('amount', '₱' + Number(r.amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   set('by', r.issued_by_name);
   document.getElementById('receipt').style.display = '';
 }
