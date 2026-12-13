@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HouseTrack | Properties</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <h2>HouseTrack</h2>
+            <span>Owner</span>
+        </div>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="units.html">Units</a>
+            <a href="properties.html" class="active">Properties</a>
+            <a href="tenants.html">Tenants and Contracts</a>
+            <a href="receipts.html">Payments</a>
+            <a href="repairs.html">Repair Requests</a>
+            <a href="reports.html">Reports</a>
+        </nav>
+
+        <button id="logoutButton" class="logout">Log out</button>
+    </aside>
+
+    <main class="content">
+
+        <h1>Properties</h1>
+        <p>Manage your rental properties and their information.</p>
+
+        <div class="toolbar">
+            <input
+                type="text"
+                id="search"
+                placeholder="Search property name..."
+            >
+
+            <button class="btn btn-primary" onclick="openForm()">
+                Add Property
+            </button>
+        </div>
+
+        <!-- PROPERTY FORM -->
+        <div class="form-panel" id="formPanel">
+
+            <h3 id="formTitle">Add Property</h3>
+
+            <div class="form-grid">
+
+                <input
+                    type="text"
+                    id="propertyName"
+                    placeholder="Property name"
+                >
+
+                <input
+                    type="text"
+                    id="address"
+                    placeholder="Property address"
+                >
+
+                <input
+                    type="number"
+                    id="description"
+                    placeholder="Number of floors"
+                    min="1"
+                >
+
+                <textarea
+                    id="details"
+                    placeholder="Property description"
+                ></textarea>
+
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="saveProperty()">
+                    Save
+                </button>
+
+                <button class="btn btn-outline" onclick="resetForm()">
+                    Cancel
+                </button>
+            </div>
+
+            <p id="msg" class="form-msg"></p>
+
+        </div>
+
+        <!-- PROPERTY TABLE -->
+        <section class="panel">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Property ID</th>
+                        <th>Property Name</th>
+                        <th>Address</th>
+                        <th>Floors</th>
+                        <th>Description</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="list">
+                    <tr>
+                        <td colspan="6" class="empty">
+                            Loading properties...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </section>
+
+    </main>
+
+    <script src="js/properties.js"></script>
+
+</body>
+</html>

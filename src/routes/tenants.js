@@ -24,37 +24,81 @@ router.get('/', async (req, res) => {
 
 // Add
 router.post('/', async (req, res) => {
-  const { full_name, email, password, contact_number,
-          emergency_contact_name, emergency_contact_number, valid_id_type } = req.body;
+    const {
+        full_name,
+        email,
+        password,
+        contact_number,
+        emergency_contact_name,
+        emergency_contact_number,
+        valid_id_type
+    } = req.body;
 
-  if (!full_name || !email || !password || !contact_number) {
-    return res.status(400).json({ error: 'Name, email, password, and contact number are required.' });
-  }
-
-  try {
-    await db.beginTransaction();
-    const hash = await bcrypt.hash(password, 10);
-    const [u] = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role)
-       VALUES (?, ?, ?, 'Tenant')`, [full_name, email, hash]);
-    const [t] = await db.query(
-      `INSERT INTO tenants (user_id, contact_number, emergency_contact_name,
-                            emergency_contact_number, valid_id_type)
-       VALUES (?, ?, ?, ?, ?)`,
-      [u.insertId, contact_number, emergency_contact_name || null,
-       emergency_contact_number || null, valid_id_type || null]);
-    await db.commit();
-    res.json({ tenant_id: t.insertId });
-  } catch (err) {
-    await db.rollback();
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(400).json({ error: 'That email is already used.' });
+    if (!full_name || !email || !password || !contact_number) {
+        return res.status(400).json({
+            error: 'Name, email, password, and contact number are required.'
+        });
     }
-    console.error(err);
-    res.status(500).json({ error: 'Could not add tenant.' });
-  }
-});
 
+    let connection;
+
+    try {
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+        const hash = await bcrypt.hash(password, 10);
+
+        const [u] = await connection.query(
+            `INSERT INTO users
+                (full_name, email, password_hash, role)
+             VALUES (?, ?, ?, 'Tenant')`,
+            [full_name, email, hash]
+        );
+
+        const [t] = await connection.query(
+            `INSERT INTO tenants
+                (user_id, contact_number, emergency_contact_name,
+                 emergency_contact_number, valid_id_type)
+             VALUES (?, ?, ?, ?, ?)`,
+            [
+                u.insertId,
+                contact_number,
+                emergency_contact_name || null,
+                emergency_contact_number || null,
+                valid_id_type || null
+            ]
+        );
+
+        await connection.commit();
+
+        res.status(201).json({
+            tenant_id: t.insertId
+        });
+
+    } catch (err) {
+        if (connection) {
+            await connection.rollback();
+        }
+
+        if (err.code === 'ER_DUP_ENTRY') {
+            return res.status(400).json({
+                error: 'That email is already used.'
+            });
+        }
+
+        console.error(err);
+
+        res.status(500).json({
+            error: 'Could not add tenant.'
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
 // Edit
 router.put('/:id', async (req, res) => {
   const { full_name, email, contact_number,
