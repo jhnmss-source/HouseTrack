@@ -1,10 +1,10 @@
+
 const express = require('express');
 const db = require('../db');
 const requireLogin = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// every unit route needs a logged-in user
 router.use(requireLogin);
 
 const STATUSES = ['Vacant', 'Occupied', 'Under Repair'];
@@ -15,13 +15,20 @@ function validateUnit(body) {
     if (!property_id || !unit_name || !String(unit_name).trim()) {
         return 'Property and unit name are required.';
     }
-    if (monthly_rent === undefined || monthly_rent === '' ||
-        isNaN(monthly_rent) || Number(monthly_rent) < 0) {
+
+    if (
+        monthly_rent === undefined ||
+        monthly_rent === '' ||
+        isNaN(monthly_rent) ||
+        Number(monthly_rent) < 0
+    ) {
         return 'Monthly rent must be a number, 0 or higher.';
     }
+
     if (status && !STATUSES.includes(status)) {
         return 'Status must be Vacant, Occupied, or Under Repair.';
     }
+
     return null;
 }
 
@@ -31,117 +38,158 @@ function handleDbError(err, res) {
             message: 'That unit name already exists in this property.'
         });
     }
+
     if (err.code === 'ER_NO_REFERENCED_ROW_2') {
-        return res.status(400).json({ message: 'Property does not exist.' });
+        return res.status(400).json({
+            message: 'Property does not exist.'
+        });
     }
+
     console.error('Units database error:', err);
-    return res.status(500).json({ message: 'Database error.' });
+
+    return res.status(500).json({
+        message: 'Database error.'
+    });
 }
 
-// VIEW ALL (active units only)
-router.get('/', (req, res) => {
-    const sql = `
-        SELECT unit_id, property_id, unit_name, monthly_rent, status, description
-        FROM units
-        WHERE is_archived = 0
-        ORDER BY property_id, unit_name
-    `;
-    db.query(sql, (err, results) => {
-        if (err) return handleDbError(err, res);
+// VIEW ALL
+router.get('/', async (req, res) => {
+    try {
+        const [results] = await db.query(`
+            SELECT unit_id, property_id, unit_name, monthly_rent,
+                   status, description
+            FROM units
+            WHERE is_archived = 0
+            ORDER BY property_id, unit_name
+        `);
+
         res.json(results);
-    });
+    } catch (err) {
+        handleDbError(err, res);
+    }
 });
 
 // VIEW ONE
-router.get('/:id', (req, res) => {
-    const sql = `
-        SELECT unit_id, property_id, unit_name, monthly_rent, status, description
-        FROM units
-        WHERE unit_id = ? AND is_archived = 0
-        LIMIT 1
-    `;
-    db.query(sql, [req.params.id], (err, results) => {
-        if (err) return handleDbError(err, res);
+router.get('/:id', async (req, res) => {
+    try {
+        const [results] = await db.query(`
+            SELECT unit_id, property_id, unit_name, monthly_rent,
+                   status, description
+            FROM units
+            WHERE unit_id = ? AND is_archived = 0
+            LIMIT 1
+        `, [req.params.id]);
+
         if (results.length === 0) {
-            return res.status(404).json({ message: 'Unit not found.' });
+            return res.status(404).json({
+                message: 'Unit not found.'
+            });
         }
+
         res.json(results[0]);
-    });
+    } catch (err) {
+        handleDbError(err, res);
+    }
 });
 
 // ADD
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
     const error = validateUnit(req.body);
-    if (error) return res.status(400).json({ message: error });
+    if (error) {
+        return res.status(400).json({ message: error });
+    }
 
-    const { property_id, unit_name, monthly_rent, status, description } = req.body;
-
-    const sql = `
-        INSERT INTO units (property_id, unit_name, monthly_rent, status, description)
-        VALUES (?, ?, ?, ?, ?)
-    `;
-    const values = [
+    const {
         property_id,
-        unit_name.trim(),
+        unit_name,
         monthly_rent,
-        status || 'Vacant',
-        description || null
-    ];
+        status,
+        description
+    } = req.body;
 
-    db.query(sql, values, (err, result) => {
-        if (err) return handleDbError(err, res);
+    try {
+        const [result] = await db.query(`
+            INSERT INTO units
+                (property_id, unit_name, monthly_rent, status, description)
+            VALUES (?, ?, ?, ?, ?)
+        `, [
+            property_id,
+            unit_name.trim(),
+            monthly_rent,
+            status || 'Vacant',
+            description || null
+        ]);
+
         res.status(201).json({
             message: 'Unit added.',
             unit_id: result.insertId
         });
-    });
+    } catch (err) {
+        handleDbError(err, res);
+    }
 });
 
 // EDIT
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
     const error = validateUnit(req.body);
-    if (error) return res.status(400).json({ message: error });
+    if (error) {
+        return res.status(400).json({ message: error });
+    }
 
-    const { property_id, unit_name, monthly_rent, status, description } = req.body;
-
-    const sql = `
-        UPDATE units
-        SET property_id = ?, unit_name = ?, monthly_rent = ?,
-            status = ?, description = ?
-        WHERE unit_id = ? AND is_archived = 0
-    `;
-    const values = [
+    const {
         property_id,
-        unit_name.trim(),
+        unit_name,
         monthly_rent,
-        status || 'Vacant',
-        description || null,
-        req.params.id
-    ];
+        status,
+        description
+    } = req.body;
 
-    db.query(sql, values, (err, result) => {
-        if (err) return handleDbError(err, res);
+    try {
+        const [result] = await db.query(`
+            UPDATE units
+            SET property_id = ?, unit_name = ?, monthly_rent = ?,
+                status = ?, description = ?
+            WHERE unit_id = ? AND is_archived = 0
+        `, [
+            property_id,
+            unit_name.trim(),
+            monthly_rent,
+            status || 'Vacant',
+            description || null,
+            req.params.id
+        ]);
+
         if (result.affectedRows === 0) {
-            return res.status(404).json({ message: 'Unit not found.' });
+            return res.status(404).json({
+                message: 'Unit not found.'
+            });
         }
+
         res.json({ message: 'Unit updated.' });
-    });
+    } catch (err) {
+        handleDbError(err, res);
+    }
 });
 
-// ARCHIVE (never delete; contracts and dues point to units)
-router.patch('/:id/archive', (req, res) => {
-    const sql = `
-        UPDATE units
-        SET is_archived = 1
-        WHERE unit_id = ? AND is_archived = 0
-    `;
-    db.query(sql, [req.params.id], (err, result) => {
-        if (err) return handleDbError(err, res);
+// ARCHIVE
+router.patch('/:id/archive', async (req, res) => {
+    try {
+        const [result] = await db.query(`
+            UPDATE units
+            SET is_archived = 1
+            WHERE unit_id = ? AND is_archived = 0
+        `, [req.params.id]);
+
         if (result.affectedRows === 0) {
-            return res.status(404).json({ message: 'Unit not found.' });
+            return res.status(404).json({
+                message: 'Unit not found.'
+            });
         }
+
         res.json({ message: 'Unit archived.' });
-    });
+    } catch (err) {
+        handleDbError(err, res);
+    }
 });
 
 module.exports = router;

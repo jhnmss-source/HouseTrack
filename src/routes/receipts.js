@@ -1,3 +1,4 @@
+
 const express = require('express');
 const db = require('../db');
 const requireLogin = require('../middleware/authMiddleware');
@@ -25,55 +26,76 @@ const BASE_SQL = `
 `;
 
 // LIST + SEARCH + FILTER
-// /api/receipts?q=text&method=GCash&from=2026-01-01&to=2026-12-31
-router.get('/', (req, res) => {
-    const { q, method, from, to } = req.query;
-    const where = [];
-    const values = [];
+router.get('/', async (req, res) => {
+    try {
+        const { q, method, from, to } = req.query;
+        const where = [];
+        const values = [];
 
-    if (q && q.trim()) {
-        where.push('(r.receipt_number LIKE ? OR tu.full_name LIKE ? OR un.unit_name LIKE ?)');
-        const like = '%' + q.trim() + '%';
-        values.push(like, like, like);
-    }
-    if (method) {
-        where.push('p.method = ?');
-        values.push(method);
-    }
-    if (from) {
-        where.push('p.payment_date >= ?');
-        values.push(from);
-    }
-    if (to) {
-        where.push('p.payment_date <= ?');
-        values.push(to);
-    }
+        if (q && q.trim()) {
+            where.push(
+                '(r.receipt_number LIKE ? OR tu.full_name LIKE ? OR un.unit_name LIKE ?)'
+            );
 
-    const sql = BASE_SQL +
-        (where.length ? ' WHERE ' + where.join(' AND ') : '') +
-        ' ORDER BY r.issued_at DESC';
-
-    db.query(sql, values, (err, results) => {
-        if (err) {
-            console.error('Receipts database error:', err);
-            return res.status(500).json({ error: 'Database error.' });
+            const like = '%' + q.trim() + '%';
+            values.push(like, like, like);
         }
+
+        if (method) {
+            where.push('p.method = ?');
+            values.push(method);
+        }
+
+        if (from) {
+            where.push('p.payment_date >= ?');
+            values.push(from);
+        }
+
+        if (to) {
+            where.push('p.payment_date <= ?');
+            values.push(to);
+        }
+
+        const sql = BASE_SQL +
+            (where.length ? ' WHERE ' + where.join(' AND ') : '') +
+            ' ORDER BY r.issued_at DESC';
+
+        const [results] = await db.query(sql, values);
+
         res.json(results);
-    });
+
+    } catch (err) {
+        console.error('Receipts database error:', err);
+
+        res.status(500).json({
+            error: 'Database error.'
+        });
+    }
 });
 
-// VIEW ONE (for the printable page)
-router.get('/:id', (req, res) => {
-    db.query(BASE_SQL + ' WHERE r.receipt_id = ? LIMIT 1', [req.params.id], (err, results) => {
-        if (err) {
-            console.error('Receipts database error:', err);
-            return res.status(500).json({ error: 'Database error.' });
-        }
+// VIEW ONE
+router.get('/:id', async (req, res) => {
+    try {
+        const [results] = await db.query(
+            BASE_SQL + ' WHERE r.receipt_id = ? LIMIT 1',
+            [req.params.id]
+        );
+
         if (results.length === 0) {
-            return res.status(404).json({ error: 'Receipt not found.' });
+            return res.status(404).json({
+                error: 'Receipt not found.'
+            });
         }
+
         res.json(results[0]);
-    });
+
+    } catch (err) {
+        console.error('Receipts database error:', err);
+
+        res.status(500).json({
+            error: 'Database error.'
+        });
+    }
 });
 
 module.exports = router;
