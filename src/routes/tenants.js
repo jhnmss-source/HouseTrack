@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const router = express.Router();
-const db = require('../db').promise();
+const db = require('../db');
 
 // View + search (active tenants only)
 router.get('/', async (req, res) => {
