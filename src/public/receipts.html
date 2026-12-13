@@ -8,28 +8,17 @@
 </head>
 <body>
 
-  <aside class="sidebar">
-    <div class="brand">
-      <h2>HouseTrack</h2>
-      <span>Owner</span>
-    </div>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="units.html">Units and Properties</a>
-      <a href="tenants.html">Tenants and Contracts</a>
-      <a href="receipts.html" class="active">Payments</a>
-      <a href="repairs.html">Repair Requests</a>
-      <a href="reports.html">Reports</a>
-    </nav>
-    <button id="logoutButton" class="logout">Log out</button>
-  </aside>
+  <aside class="sidebar" data-page="receipts"></aside>
 
   <main class="content">
     <h1>Receipts</h1>
 
-    <div class="toolbar" style="margin-top: 18px;">
-      <input id="q" placeholder="Search receipt no., tenant, or unit">
-      <select id="method">
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search receipt no., tenant, or unit" aria-label="Search receipts">
+      </div>
+      <select id="method" aria-label="Filter by method">
         <option value="">All methods</option>
         <option>Cash</option>
         <option>GCash</option>
@@ -37,71 +26,64 @@
       </select>
       <label class="date-label">From <input id="from" type="date"></label>
       <label class="date-label">To <input id="to" type="date"></label>
-      <button class="btn btn-primary" onclick="load()">Filter</button>
       <button class="btn btn-outline" onclick="clearFilters()">Clear</button>
     </div>
-    <p id="msg" class="form-msg"></p>
 
     <section class="panel">
-      <table>
-        <thead>
-          <tr><th>Receipt no.</th><th>Tenant</th><th>Unit</th><th>For</th><th>Amount</th><th>Method</th><th>Payment date</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="list"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Receipt no.</th><th>Tenant</th><th>Unit</th><th>For</th><th>Amount</th><th>Method</th><th>Payment date</th><th class="actions"></th></tr>
+          </thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
+<script src="js/layout.js"></script>
 <script>
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function fmtDate(s) {
-  return s ? new Date(s).toLocaleDateString() : '';
-}
+const { esc, peso, fmtDate, skeleton, emptyRow, api, debounce } = HT;
+const FILTERS = ['q', 'method', 'from', 'to'];
+let firstLoad = true;
 
 async function load() {
+  const list = document.getElementById('list');
   const params = new URLSearchParams();
-  ['q', 'method', 'from', 'to'].forEach(id => {
+  FILTERS.forEach((id) => {
     const v = document.getElementById(id).value.trim();
     if (v) params.set(id, v);
   });
-  const res = await fetch('/api/receipts?' + params.toString());
-  if (res.redirected) { window.location = '/login.html'; return; }
-  const data = await res.json();
-  if (data.error) {
-    document.getElementById('msg').textContent = data.error;
+  if (firstLoad) skeleton(list, 8);
+  let data;
+  try { data = await api('/api/receipts?' + params.toString()); } catch {
+    list.innerHTML = emptyRow(8, 'Could not load receipts.');
     return;
   }
-  document.getElementById('msg').textContent = '';
-  if (!data.length) {
-    document.getElementById('list').innerHTML = '<tr><td colspan="8" class="empty">No receipts found.</td></tr>';
-    return;
-  }
-  document.getElementById('list').innerHTML = data.map(r => `
+  firstLoad = false;
+  if (data.error) { list.innerHTML = emptyRow(8, data.error); return; }
+  list.innerHTML = data.length ? data.map((r) => `
     <tr>
-      <td>${esc(r.receipt_number)}</td>
+      <td><strong>${esc(r.receipt_number)}</strong></td>
       <td>${esc(r.tenant_name)}</td>
-      <td>${esc(r.unit_name)}</td>
-      <td>${esc(r.due_description)}</td>
-      <td>PHP ${Number(r.amount).toFixed(2)}</td>
+      <td class="muted">${esc(r.unit_name)}</td>
+      <td class="muted">${esc(r.due_description)}</td>
+      <td class="num">${peso(r.amount)}</td>
       <td>${esc(r.method)}</td>
       <td>${esc(fmtDate(r.payment_date))}</td>
-      <td><a href="/receipt.html?id=${encodeURIComponent(r.receipt_id)}">View / Print</a></td>
-    </tr>`).join('');
+      <td class="actions"><a href="/receipt.html?id=${encodeURIComponent(r.receipt_id)}">View / Print</a></td>
+    </tr>`).join('')
+    : emptyRow(8, params.toString() ? 'No receipts match these filters.' : 'No receipts yet.');
 }
 
 function clearFilters() {
-  ['q', 'method', 'from', 'to'].forEach(id => document.getElementById(id).value = '');
+  FILTERS.forEach((id) => document.getElementById(id).value = '');
   load();
 }
 
-document.getElementById('logoutButton').addEventListener('click', async () => {
-  const response = await fetch('/auth/logout', { method: 'POST' });
-  if (response.ok) window.location.href = '/login.html';
-});
+// Filters update the list right away
+document.getElementById('q').addEventListener('input', debounce(load, 250));
+['method', 'from', 'to'].forEach((id) => document.getElementById(id).addEventListener('change', load));
 
 load();
 </script>

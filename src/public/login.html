@@ -1,92 +1,88 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HouseTrack | Login</title>
-    <link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Login</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
-
 <body>
 
-    <div class="login-container">
-        <h1>HouseTrack</h1>
-        <p class="subtitle">Property Management System</p>
+  <div class="login-container">
+    <span class="app-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+    </span>
+    <h1>Sign in to HouseTrack</h1>
+    <p class="subtitle">Property Management System</p>
 
-        <form id="loginForm">
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="email">Email address</label>
+        <input type="email" id="email" placeholder="name@example.com" autocomplete="username" required autofocus>
+      </div>
 
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input
-                    type="email"
-                    id="email"
-                    placeholder="Enter your email"
-                    required
-                >
-            </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-wrap">
+          <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" id="togglePassword" aria-label="Show password">Show</button>
+        </div>
+      </div>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    placeholder="Enter your password"
-                    required
-                >
-            </div>
+      <button type="submit" id="loginButton">Sign in</button>
+      <p id="message" role="alert"></p>
+    </form>
+  </div>
 
-            <button type="submit" id="loginButton">
-                Login
-            </button>
+  <script>
+    const loginForm = document.getElementById('loginForm');
+    const message = document.getElementById('message');
+    const loginButton = document.getElementById('loginButton');
+    const password = document.getElementById('password');
+    const toggle = document.getElementById('togglePassword');
 
-            <p id="message" role="alert"></p>
+    toggle.addEventListener('click', () => {
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
 
-        </form>
-    </div>
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
 
-    <script>
-        const loginForm = document.getElementById('loginForm');
-        const message = document.getElementById('message');
-        const loginButton = document.getElementById('loginButton');
+      const email = document.getElementById('email').value.trim();
 
-        loginForm.addEventListener('submit', async (event) => {
-            event.preventDefault();
+      message.textContent = '';
+      loginButton.disabled = true;
+      loginButton.textContent = 'Signing in…';
 
-            const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value;
-
-            message.textContent = '';
-            loginButton.disabled = true;
-            loginButton.textContent = 'Logging in...';
-
-            try {
-                const response = await fetch('/auth/login', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ email, password })
-                });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    message.textContent = data.message;
-                    return;
-                }
-
-                window.location.href = data.redirect;
-
-            } catch (error) {
-                message.textContent = 'Unable to connect to the server.';
-                console.error(error);
-
-            } finally {
-                loginButton.disabled = false;
-                loginButton.textContent = 'Login';
-            }
+      try {
+        const response = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: password.value })
         });
-    </script>
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          message.textContent = data.message;
+          return;
+        }
+
+        window.location.href = data.redirect;
+
+      } catch (error) {
+        message.textContent = 'Unable to connect to the server.';
+        console.error(error);
+
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = 'Sign in';
+      }
+    });
+  </script>
 
 </body>
 </html>
