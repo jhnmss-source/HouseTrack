@@ -3,95 +3,106 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HouseTrack | Tenants and Contracts</title>
+  <title>HouseTrack | Tenants</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-  <aside class="sidebar">
-    <div class="brand">
-      <h2>HouseTrack</h2>
-      <span>Owner</span>
-    </div>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="units.html">Units and Properties</a>
-      <a href="tenants.html" class="active">Tenants and Contracts</a>
-      <a href="receipts.html">Payments</a>
-      <a href="repairs.html">Repair Requests</a>
-      <a href="reports.html">Reports</a>
-    </nav>
-    <button id="logoutButton" class="logout">Log out</button>
-  </aside>
+  <aside class="sidebar" data-page="tenants"></aside>
 
   <main class="content">
     <h1>Tenants and Contracts</h1>
 
     <div class="tabs">
-      <a class="tab active" href="tenants.html">Tenants</a>
+      <a class="tab active" href="tenants.html" aria-current="page">Tenants</a>
       <a class="tab" href="contracts.html">Contracts</a>
     </div>
 
     <div class="toolbar">
-      <input id="search" placeholder="Search name or email">
-      <button class="btn btn-outline" onclick="load()">Filter</button>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Search name or email" aria-label="Search name or email">
+      </div>
+      <span class="spacer"></span>
       <button class="btn btn-primary" onclick="openForm()">Add tenant</button>
     </div>
 
     <div class="form-panel" id="formPanel">
       <h3 id="formTitle">Add tenant</h3>
       <div class="form-grid">
-        <input id="name" placeholder="Full name">
-        <input id="email" placeholder="Email">
-        <input id="password" type="password" placeholder="Temporary password">
-        <input id="contact" placeholder="Contact number">
-        <input id="ecName" placeholder="Emergency contact name">
-        <input id="ecNumber" placeholder="Emergency contact number">
-        <input id="idType" placeholder="Valid ID type">
+        <label>Full name <span class="req">*</span>
+          <input id="name" placeholder="e.g. Maria Santos" autocomplete="off">
+        </label>
+        <label>Email <span class="req">*</span>
+          <input id="email" type="email" placeholder="name@example.com" autocomplete="off">
+        </label>
+        <label id="passwordLabel">Temporary password <span class="req">*</span>
+          <input id="password" type="password" placeholder="They can change it later" autocomplete="new-password">
+        </label>
+        <label>Contact number <span class="req">*</span>
+          <input id="contact" type="tel" placeholder="09XX XXX XXXX">
+        </label>
+        <label>Emergency contact name
+          <input id="ecName" placeholder="e.g. Juan Santos">
+        </label>
+        <label>Emergency contact number
+          <input id="ecNumber" type="tel" placeholder="09XX XXX XXXX">
+        </label>
+        <label>Valid ID type
+          <input id="idType" placeholder="e.g. Driver's license">
+        </label>
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" onclick="save()">Save</button>
+        <button class="btn btn-primary" id="saveBtn" onclick="save()">Save</button>
         <button class="btn btn-outline" onclick="resetForm()">Cancel</button>
       </div>
       <p id="msg" class="form-msg"></p>
     </div>
 
     <section class="panel">
-      <table>
-        <thead>
-          <tr><th>Name</th><th>Email</th><th>Contact</th><th>Emergency contact</th><th>ID type</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="list"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Contact</th><th>Emergency contact</th><th>ID type</th><th class="actions">Actions</th></tr>
+          </thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
+<script src="js/layout.js"></script>
 <script>
+const { esc, skeleton, emptyRow, api, toast, debounce } = HT;
 let editId = null;
 let tenants = [];
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
+let firstLoad = true;
 
 async function load() {
-  const q = document.getElementById('search').value;
-  const res = await fetch('/api/tenants?q=' + encodeURIComponent(q));
-  tenants = await res.json();
-  document.getElementById('list').innerHTML = tenants.length ? tenants.map(t => `
+  const q = document.getElementById('search').value.trim();
+  if (firstLoad) skeleton(document.getElementById('list'), 6);
+  try {
+    const data = await api('/api/tenants?q=' + encodeURIComponent(q));
+    if (data.error) { document.getElementById('list').innerHTML = emptyRow(6, data.error); return; }
+    tenants = data;
+  } catch {
+    document.getElementById('list').innerHTML = emptyRow(6, 'Could not load tenants.');
+    return;
+  }
+  firstLoad = false;
+  document.getElementById('list').innerHTML = tenants.length ? tenants.map((t) => `
     <tr>
-      <td>${esc(t.full_name)}</td>
-      <td>${esc(t.email)}</td>
+      <td><strong>${esc(t.full_name)}</strong></td>
+      <td class="muted">${esc(t.email)}</td>
       <td>${esc(t.contact_number)}</td>
-      <td>${esc(t.emergency_contact_name)} ${esc(t.emergency_contact_number)}</td>
-      <td>${esc(t.valid_id_type)}</td>
-      <td>
+      <td>${esc(t.emergency_contact_name)}${t.emergency_contact_number ? `<div class="sub">${esc(t.emergency_contact_number)}</div>` : ''}</td>
+      <td class="muted">${esc(t.valid_id_type)}</td>
+      <td class="actions">
         <button class="btn btn-outline btn-sm" onclick="edit(${t.tenant_id})">Edit</button>
         <button class="btn btn-outline btn-sm" onclick="archive(${t.tenant_id})">Archive</button>
       </td>
     </tr>`).join('')
-    : '<tr><td colspan="6" class="empty">No tenants found.</td></tr>';
+    : emptyRow(6, q ? 'No tenants match your search.' : 'No tenants yet. Add your first one.');
 }
 
 function openForm() {
@@ -101,6 +112,7 @@ function openForm() {
 }
 
 async function save() {
+  const btn = document.getElementById('saveBtn');
   const body = {
     full_name: document.getElementById('name').value.trim(),
     email: document.getElementById('email').value.trim(),
@@ -110,18 +122,24 @@ async function save() {
     emergency_contact_number: document.getElementById('ecNumber').value.trim(),
     valid_id_type: document.getElementById('idType').value.trim()
   };
-  const res = await fetch(editId ? '/api/tenants/' + editId : '/api/tenants', {
-    method: editId ? 'PUT' : 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const data = await res.json();
-  document.getElementById('msg').textContent = data.error || '';
-  if (!data.error) { resetForm(); load(); }
+  btn.disabled = true;
+  try {
+    const data = await api(editId ? '/api/tenants/' + editId : '/api/tenants', {
+      method: editId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (data.error) { document.getElementById('msg').textContent = data.error; return; }
+    toast(editId ? 'Tenant updated' : 'Tenant added');
+    resetForm();
+    load();
+  } catch { /* toast already shown */ } finally {
+    btn.disabled = false;
+  }
 }
 
 function edit(id) {
-  const t = tenants.find(x => x.tenant_id === id);
+  const t = tenants.find((x) => x.tenant_id === id);
   if (!t) return;
   editId = t.tenant_id;
   document.getElementById('formTitle').textContent = 'Edit tenant';
@@ -129,38 +147,45 @@ function edit(id) {
   document.getElementById('email').value = t.email;
   document.getElementById('password').value = '';
   document.getElementById('password').disabled = true;
+  document.getElementById('password').placeholder = 'Can’t be changed here';
   document.getElementById('contact').value = t.contact_number;
   document.getElementById('ecName').value = t.emergency_contact_name || '';
   document.getElementById('ecNumber').value = t.emergency_contact_number || '';
   document.getElementById('idType').value = t.valid_id_type || '';
   document.getElementById('msg').textContent = '';
   const panel = document.getElementById('formPanel');
-  panel.classList.add('open');
-  panel.scrollIntoView({ behavior: 'smooth' });
+  panel.classList.remove('open'); void panel.offsetWidth; panel.classList.add('open');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function resetForm() {
   editId = null;
   document.getElementById('formTitle').textContent = 'Add tenant';
-  document.getElementById('password').disabled = false;
-  ['name','email','password','contact','ecName','ecNumber','idType']
-    .forEach(id => document.getElementById(id).value = '');
+  const pw = document.getElementById('password');
+  pw.disabled = false;
+  pw.placeholder = 'They can change it later';
+  ['name', 'email', 'password', 'contact', 'ecName', 'ecNumber', 'idType']
+    .forEach((id) => document.getElementById(id).value = '');
   document.getElementById('msg').textContent = '';
   document.getElementById('formPanel').classList.remove('open');
 }
 
 async function archive(id) {
-  if (!confirm('Archive this tenant?')) return;
-  await fetch('/api/tenants/' + id + '/archive', { method: 'PUT' });
+  const t = tenants.find((x) => x.tenant_id === id);
+  const ok = await HT.confirm({
+    title: `Archive ${t ? t.full_name : 'this tenant'}?`,
+    message: 'They won’t be able to log in and will be hidden from this list.',
+    confirmText: 'Archive', danger: true
+  });
+  if (!ok) return;
+  const data = await api('/api/tenants/' + id + '/archive', { method: 'PUT' });
+  if (data.error) { toast(data.error, 'error'); return; }
+  toast('Tenant archived');
   load();
 }
 
-document.getElementById('search').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
-
-document.getElementById('logoutButton').addEventListener('click', async () => {
-  const response = await fetch('/auth/logout', { method: 'POST' });
-  if (response.ok) window.location.href = '/login.html';
-});
+// Search updates the list as you type
+document.getElementById('search').addEventListener('input', debounce(load, 250));
 
 load();
 </script>

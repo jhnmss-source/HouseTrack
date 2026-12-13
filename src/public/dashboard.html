@@ -1,127 +1,160 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HouseTrack | Dashboard</title>
-    <link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-    <aside class="sidebar">
-        <div class="brand">
-            <h2>HouseTrack</h2>
-            <span>Owner</span>
-        </div>
+  <aside class="sidebar" data-page="dashboard"></aside>
 
-        <nav>
-            <a href="dashboard.html" class="active">Dashboard</a>
-            <a href="units.html">Units and Properties</a>
-            <a href="tenants.html">Tenants and Contracts</a>
-            <a href="receipts.html">Payments</a>
-            <a href="repairs.html">Repair Requests</a>
-            <a href="reports.html">Reports</a>
-        </nav>
+  <main class="content">
+    <div>
+      <p class="eyebrow" id="today"></p>
+      <h1 id="greeting">Dashboard</h1>
+    </div>
 
-        <button id="logoutButton" class="logout">Log out</button>
-    </aside>
+    <div class="cards" id="cards">
+      <div class="card"><p id="cOccupied"><span class="skeleton" style="width:40px;height:26px"></span></p><h3>Occupied units</h3></div>
+      <div class="card"><p id="cVacant"><span class="skeleton" style="width:40px;height:26px"></span></p><h3>Vacant units</h3></div>
+      <div class="card"><p id="cCollected"><span class="skeleton" style="width:110px;height:26px"></span></p><h3>Collected this month</h3></div>
+      <div class="card" id="overdueCard"><p id="cOverdue"><span class="skeleton" style="width:40px;height:26px"></span></p><h3>Overdue tenants</h3></div>
+      <div class="card"><p id="cRepairs"><span class="skeleton" style="width:60px;height:26px"></span></p><h3>Repairs pending / ongoing</h3></div>
+    </div>
 
-    <main class="content">
-        <h1>Dashboard</h1>
+    <section class="panel" id="contractsPanel">
+      <div class="panel-head">
+        <h2>Contracts ending in the next 30 days</h2>
+        <a class="btn btn-ghost btn-sm" href="contracts.html">See all</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tenant</th><th>Unit</th><th>Ends</th><th>Note</th></tr></thead>
+          <tbody id="expiring"></tbody>
+        </table>
+      </div>
+    </section>
 
-        <div class="cards">
-            <div class="card">
-                <p>4</p>
-                <h3>Occupied units</h3>
-            </div>
-            <div class="card">
-                <p>1</p>
-                <h3>Vacant units</h3>
-            </div>
-            <div class="card">
-                <p>₱10,000</p>
-                <h3>Collected this month</h3>
-            </div>
-            <div class="card">
-                <p>2</p>
-                <h3>Overdue tenants</h3>
-            </div>
-            <div class="card">
-                <p>1 / 1</p>
-                <h3>Repairs pending / ongoing</h3>
-            </div>
-        </div>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Overdue tenants</h2>
+        <a class="btn btn-ghost btn-sm" href="reports.html">Open reports</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tenant</th><th>Unit</th><th>Balance</th><th>Status</th></tr></thead>
+          <tbody id="overdue"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
-        <section class="panel">
-            <h2>Contracts nearing expiration (30 days)</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Tenant</th>
-                        <th>Unit</th>
-                        <th>Ends</th>
-                        <th>Note</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Maria Santos</td>
-                        <td>Main House · Room 2</td>
-                        <td>Nov 15, 2026</td>
-                        <td>15 days left</td>
-                    </tr>
-                    <tr>
-                        <td>Jun Reyes</td>
-                        <td>Side Apartment · Apt 1</td>
-                        <td>Oct 20, 2026</td>
-                        <td><span class="badge expired">EXPIRED</span> · Needs action</td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
+<script src="js/layout.js"></script>
+<script>
+const { esc, peso, fmtDate, toDate, todayManila, skeleton, emptyRow, countUp, api } = HT;
 
-        <section class="panel">
-            <h2>Overdue tenants (October 2026)</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Tenant</th>
-                        <th>Unit</th>
-                        <th>Balance</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Ana Cruz</td>
-                        <td>Main House · Room 4</td>
-                        <td>₱4,000</td>
-                        <td><span class="badge overdue">OVERDUE</span></td>
-                    </tr>
-                    <tr>
-                        <td>Ben Lopez</td>
-                        <td>Side Apartment · Apt 3</td>
-                        <td>₱6,500</td>
-                        <td><span class="badge overdue">OVERDUE</span></td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
-    </main>
+function greet(name) {
+  const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Manila' }));
+  const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const first = String(name || '').split(/\s+/)[0];
+  return first ? `${part}, ${first}` : part;
+}
 
-    <script>
-        document.getElementById('logoutButton')
-            .addEventListener('click', async () => {
+const setNumber = (id, n, fmt) => countUp(document.getElementById(id), Number(n || 0), fmt);
+const setText = (id, text) => { document.getElementById(id).textContent = text; };
 
-                const response = await fetch('/auth/logout', {
-                    method: 'POST'
-                });
+async function load() {
+  document.getElementById('today').textContent = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila'
+  });
 
-                if (response.ok) {
-                    window.location.href = '/login.html';
-                }
-            });
-    </script>
+  let me;
+  try { me = await HT.session; } catch { return; }
+  if (me.role === 'Tenant') { location.replace('repairs.html'); return; }
+  document.getElementById('greeting').textContent = greet(me.name);
 
+  skeleton(document.getElementById('expiring'), 4, 2);
+  skeleton(document.getElementById('overdue'), 4, 2);
+
+  const today = todayManila();
+  const [report, repairs, contracts] = await Promise.allSettled([
+    api(`/api/reports?from=${today.slice(0, 7)}-01&to=${today}`),
+    api('/api/repairs'),
+    api('/api/contracts?status=Active', {}, { quiet: true }),
+  ]);
+
+  // Units, collections and overdue (from the reports endpoint)
+  if (report.status === 'fulfilled' && !report.value.error) {
+    const r = report.value;
+    const count = (s) => (r.units.find((u) => u.status === s) || { n: 0 }).n;
+    setNumber('cOccupied', count('Occupied'));
+    setNumber('cVacant', count('Vacant'));
+    setNumber('cCollected', r.collected, (n) => peso(n, 0));
+
+    // One row per tenant and unit, adding up all their overdue dues
+    const byTenant = new Map();
+    r.overdue_list.forEach((o) => {
+      const key = o.tenant_name + '|' + o.unit;
+      const row = byTenant.get(key) || { tenant: o.tenant_name, unit: o.unit, balance: 0, dues: 0 };
+      row.balance += Number(o.balance);
+      row.dues += 1;
+      byTenant.set(key, row);
+    });
+    const rows = [...byTenant.values()].sort((a, b) => b.balance - a.balance);
+    const tenants = new Set(rows.map((x) => x.tenant)).size;
+    setNumber('cOverdue', tenants);
+    document.getElementById('overdueCard').classList.toggle('card-alert', tenants > 0);
+
+    document.getElementById('overdue').innerHTML = rows.length
+      ? rows.map((x) => `
+          <tr>
+            <td><strong>${esc(x.tenant)}</strong></td>
+            <td class="muted">${esc(String(x.unit).replace(' - ', ' · '))}</td>
+            <td class="num">${peso(x.balance)}</td>
+            <td><span class="badge overdue">Overdue</span>${x.dues > 1 ? ` <span class="muted">· ${x.dues} dues</span>` : ''}</td>
+          </tr>`).join('')
+      : emptyRow(4, 'Nobody is overdue. Nice.');
+  } else {
+    ['cOccupied', 'cVacant', 'cCollected', 'cOverdue'].forEach((id) => setText(id, '—'));
+    document.getElementById('overdue').innerHTML = emptyRow(4, 'Could not load overdue tenants.');
+  }
+
+  // Repairs
+  if (repairs.status === 'fulfilled' && Array.isArray(repairs.value)) {
+    const list = repairs.value;
+    setText('cRepairs', `${list.filter((x) => x.status === 'Pending').length} / ${list.filter((x) => x.status === 'In Progress').length}`);
+  } else {
+    setText('cRepairs', '—');
+  }
+
+  // Contracts ending soon (only the Owner can see contracts)
+  if (contracts.status === 'fulfilled' && Array.isArray(contracts.value)) {
+    const now = toDate(today);
+    const soon = contracts.value
+      .map((c) => ({ ...c, days: Math.round((toDate(c.end_date) - now) / 86400000) }))
+      .filter((c) => c.days <= 30)
+      .sort((a, b) => a.days - b.days);
+
+    document.getElementById('expiring').innerHTML = soon.length
+      ? soon.map((c) => `
+          <tr>
+            <td><strong>${esc(c.tenant)}</strong></td>
+            <td class="muted">${esc(c.property)} · ${esc(c.unit_name)}</td>
+            <td>${esc(fmtDate(c.end_date))}</td>
+            <td>${c.days < 0
+              ? '<span class="badge expired">Expired</span> <span class="muted">· Needs action</span>'
+              : c.days === 0 ? '<span class="badge overdue">Ends today</span>'
+              : `${c.days} day${c.days === 1 ? '' : 's'} left`}</td>
+          </tr>`).join('')
+      : emptyRow(4, 'No contracts end in the next 30 days.');
+  } else {
+    document.getElementById('contractsPanel').remove();
+  }
+}
+
+load();
+</script>
 </body>
 </html>

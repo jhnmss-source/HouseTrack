@@ -8,36 +8,28 @@
 </head>
 <body>
 
-  <aside class="sidebar no-print">
-    <div class="brand">
-      <h2>HouseTrack</h2>
-      <span>Owner</span>
-    </div>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="units.html">Units and Properties</a>
-      <a href="tenants.html">Tenants and Contracts</a>
-      <a href="receipts.html">Payments</a>
-      <a href="repairs.html">Repair Requests</a>
-      <a href="reports.html" class="active">Reports</a>
-    </nav>
-    <button id="logoutButton" class="logout">Log out</button>
-  </aside>
+  <aside class="sidebar" data-page="reports"></aside>
 
   <main class="content report-content">
-    <h1>Reports</h1>
-    <p class="page-sub" id="rangeLabel"></p>
+    <div>
+      <h1>Reports</h1>
+      <p class="page-sub" id="rangeLabel">&nbsp;</p>
+    </div>
 
-    <div class="toolbar no-print" style="margin-top: 16px;">
+    <div class="toolbar no-print">
       <label class="date-label">From <input id="from" type="date"></label>
       <label class="date-label">To <input id="to" type="date"></label>
-      <button class="btn btn-primary" onclick="load()">Apply</button>
       <button class="btn btn-outline" onclick="thisYear()">This year</button>
-      <button class="btn btn-outline" onclick="window.print()">Print report</button>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="window.print()">Print report</button>
     </div>
-    <p id="msg" class="form-msg"></p>
 
-    <div class="cards" id="summary"></div>
+    <div class="cards" id="summary">
+      <div class="card"><p><span class="skeleton" style="width:110px;height:26px"></span></p><h3>Collected</h3></div>
+      <div class="card"><p><span class="skeleton" style="width:110px;height:26px"></span></p><h3>Outstanding balance</h3></div>
+      <div class="card"><p><span class="skeleton" style="width:90px;height:26px"></span></p><h3>Overdue</h3></div>
+      <div class="card"><p><span class="skeleton" style="width:60px;height:26px"></span></p><h3>Occupancy</h3></div>
+    </div>
 
     <div class="report-grid">
       <section class="panel">
@@ -47,74 +39,59 @@
 
       <section class="panel">
         <h2>Collections by payment method</h2>
-        <table>
-          <thead><tr><th>Method</th><th>Payments</th><th>Total</th></tr></thead>
-          <tbody id="methods"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Payments</th><th>Total</th></tr></thead>
+            <tbody id="methods"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="panel">
         <h2>Unit occupancy</h2>
-        <table>
-          <thead><tr><th>Status</th><th>Units</th></tr></thead>
-          <tbody id="units"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Units</th></tr></thead>
+            <tbody id="units"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="panel">
         <h2>Repair requests in this period</h2>
-        <table>
-          <thead><tr><th>Status</th><th>Requests</th></tr></thead>
-          <tbody id="repairs"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Requests</th></tr></thead>
+            <tbody id="repairs"></tbody>
+          </table>
+        </div>
       </section>
     </div>
 
     <section class="panel">
       <h2>Overdue balances</h2>
-      <table>
-        <thead><tr><th>Tenant</th><th>Unit</th><th>For</th><th>Due date</th><th>Balance</th></tr></thead>
-        <tbody id="overdue"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tenant</th><th>Unit</th><th>For</th><th>Due date</th><th>Balance</th></tr></thead>
+          <tbody id="overdue"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
+<script src="js/layout.js"></script>
 <script>
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function peso(n) {
-  return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function fmtDate(s) {
-  return s ? new Date(s).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-}
+const { esc, peso, fmtDate, todayManila, skeleton, emptyRow, countUp, api, toast } = HT;
 
 function fmtMonth(m) {
   const [y, mo] = m.split('-');
-  return new Date(y, mo - 1, 1).toLocaleDateString('en-PH', { month: 'short', year: '2-digit' });
+  return new Date(y, mo - 1, 1).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
 }
 
-function slug(s) {
-  return String(s).toLowerCase().replace(/\s+/g, '-');
-}
-
-function emptyRow(cols, text) {
-  return `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
-}
-
-async function api(url) {
-  const res = await fetch(url);
-  if (res.status === 401) { location.href = '/session-ended.html'; throw new Error('401'); }
-  if (res.status === 403) { location.href = '/403.html'; throw new Error('403'); }
-  return res.json();
-}
+const slug = (s) => String(s).toLowerCase().replace(/\s+/g, '-');
 
 function thisYear() {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const today = todayManila();
   document.getElementById('from').value = today.slice(0, 4) + '-01-01';
   document.getElementById('to').value = today;
   load();
@@ -127,61 +104,67 @@ async function load() {
   if (from) params.set('from', from);
   if (to) params.set('to', to);
 
-  const r = await api('/api/reports?' + params.toString());
-  if (r.error) { document.getElementById('msg').textContent = r.error; return; }
-  document.getElementById('msg').textContent = '';
+  ['methods', 'units', 'repairs'].forEach((id) => skeleton(document.getElementById(id), id === 'methods' ? 3 : 2, 3));
+  skeleton(document.getElementById('overdue'), 5, 3);
+
+  let r;
+  try { r = await api('/api/reports?' + params.toString()); } catch { return; }
+  if (r.error) { toast(r.error, 'error'); return; }
   document.getElementById('from').value = r.from;
   document.getElementById('to').value = r.to;
-  document.getElementById('rangeLabel').textContent = `${fmtDate(r.from)} to ${fmtDate(r.to)}`;
+  document.getElementById('rangeLabel').textContent = `${fmtDate(r.from)} – ${fmtDate(r.to)}`;
 
   const totalUnits = r.units.reduce((s, u) => s + u.n, 0);
-  const occupied = (r.units.find(u => u.status === 'Occupied') || { n: 0 }).n;
+  const occupied = (r.units.find((u) => u.status === 'Occupied') || { n: 0 }).n;
   const rate = totalUnits ? Math.round(occupied / totalUnits * 100) : 0;
 
   document.getElementById('summary').innerHTML = `
-    <div class="card"><p>${peso(r.collected)}</p><h3>Collected (${r.payment_count} payments)</h3></div>
-    <div class="card"><p>${peso(r.outstanding)}</p><h3>Outstanding balance</h3></div>
-    <div class="card ${Number(r.overdue_amount) > 0 ? 'card-alert' : ''}"><p>${peso(r.overdue_amount)}</p><h3>Overdue</h3></div>
-    <div class="card"><p>${rate}%</p><h3>Occupancy (${occupied} of ${totalUnits} units)</h3></div>`;
+    <div class="card"><p id="sCollected"></p><h3>Collected · ${r.payment_count} payment${r.payment_count === 1 ? '' : 's'}</h3></div>
+    <div class="card"><p id="sOutstanding"></p><h3>Outstanding balance</h3></div>
+    <div class="card ${Number(r.overdue_amount) > 0 ? 'card-alert' : ''}"><p id="sOverdue"></p><h3>Overdue</h3></div>
+    <div class="card"><p id="sRate"></p><h3>Occupancy · ${occupied} of ${totalUnits} units</h3></div>`;
+  const money = (n) => peso(n, 0);
+  countUp(document.getElementById('sCollected'), Number(r.collected), money);
+  countUp(document.getElementById('sOutstanding'), Number(r.outstanding), money);
+  countUp(document.getElementById('sOverdue'), Number(r.overdue_amount), money);
+  countUp(document.getElementById('sRate'), rate, (n) => Math.round(n) + '%');
 
-  const max = Math.max(...r.by_month.map(m => Number(m.total)), 1);
+  const max = Math.max(...r.by_month.map((m) => Number(m.total)), 1);
   document.getElementById('chart').innerHTML = r.by_month.length
-    ? r.by_month.map(m => `
+    ? r.by_month.map((m) => `
         <div class="bar-col" title="${peso(m.total)}">
-          <span class="bar-value">${peso(m.total).replace('.00', '')}</span>
+          <span class="bar-value">${peso(m.total, 0)}</span>
           <div class="bar" style="height:${Math.max(4, Number(m.total) / max * 100)}%"></div>
           <span class="bar-label">${fmtMonth(m.month)}</span>
         </div>`).join('')
     : '<p class="empty">No payments in this period.</p>';
 
   document.getElementById('methods').innerHTML = r.by_method.length
-    ? r.by_method.map(m => `<tr><td>${esc(m.method)}</td><td>${m.count}</td><td>${peso(m.total)}</td></tr>`).join('')
+    ? r.by_method.map((m) => `<tr><td>${esc(m.method)}</td><td class="num">${m.count}</td><td class="num">${peso(m.total)}</td></tr>`).join('')
     : emptyRow(3, 'No payments in this period.');
 
   document.getElementById('units').innerHTML = r.units.length
-    ? r.units.map(u => `<tr><td><span class="badge ${slug(u.status) === 'under-repair' ? 'repair' : slug(u.status)}">${esc(u.status)}</span></td><td>${u.n}</td></tr>`).join('')
+    ? r.units.map((u) => `<tr><td><span class="badge ${slug(u.status) === 'under-repair' ? 'repair' : slug(u.status)}">${esc(u.status)}</span></td><td class="num">${u.n}</td></tr>`).join('')
     : emptyRow(2, 'No units yet.');
 
   document.getElementById('repairs').innerHTML = r.repairs.length
-    ? r.repairs.map(x => `<tr><td><span class="badge st-${slug(x.status)}">${esc(x.status)}</span></td><td>${x.n}</td></tr>`).join('')
+    ? r.repairs.map((x) => `<tr><td><span class="badge st-${slug(x.status)}">${esc(x.status)}</span></td><td class="num">${x.n}</td></tr>`).join('')
     : emptyRow(2, 'No repair requests in this period.');
 
   document.getElementById('overdue').innerHTML = r.overdue_list.length
-    ? r.overdue_list.map(o => `
+    ? r.overdue_list.map((o) => `
         <tr>
-          <td>${esc(o.tenant_name)}</td>
-          <td>${esc(o.unit)}</td>
-          <td>${esc(o.description)}</td>
+          <td><strong>${esc(o.tenant_name)}</strong></td>
+          <td class="muted">${esc(String(o.unit).replace(' - ', ' · '))}</td>
+          <td class="muted">${esc(o.description)}</td>
           <td>${esc(fmtDate(o.due_date))}</td>
           <td><span class="badge overdue">${peso(o.balance)}</span></td>
         </tr>`).join('')
     : emptyRow(5, 'No overdue balances.');
 }
 
-document.getElementById('logoutButton').addEventListener('click', async () => {
-  const response = await fetch('/auth/logout', { method: 'POST' });
-  if (response.ok) window.location.href = '/login.html';
-});
+// Changing a date reloads the report
+['from', 'to'].forEach((id) => document.getElementById(id).addEventListener('change', load));
 
 load();
 </script>

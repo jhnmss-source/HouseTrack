@@ -69,6 +69,17 @@ router.get('/', async (req, res) => {
     }
 });
 
+// PROPERTY LIST (names for the unit form dropdown)
+router.get('/properties', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT property_id, name FROM properties ORDER BY name');
+        res.json(rows);
+    } catch (err) {
+        console.error('Properties database error:', err);
+        res.status(500).json({ message: 'Could not load properties.' });
+    }
+});
+
 // VIEW ONE
 router.get('/:id', async (req, res) => {
     try {
