@@ -1,38 +1,75 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Contracts - HouseTrack</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Contracts</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>Contracts</h1>
 
-  <h3>New contract</h3>
-  <select id="tenant"></select>
-  <select id="unit" onchange="fillRent()"></select><br><br>
-  Start: <input id="start" type="date">
-  End: <input id="end" type="date"><br><br>
-  <input id="rent" type="number" placeholder="Monthly rent">
-  <input id="deposit" type="number" placeholder="Security deposit">
-  <input id="dueDay" type="number" placeholder="Due day (1-28)" value="5">
-  <button onclick="save()">Save contract</button>
-  <p id="msg" style="color:red"></p>
+  <aside class="sidebar">
+    <div class="brand">
+      <h2>HouseTrack</h2>
+      <span>Owner</span>
+    </div>
+    <nav>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="units.html">Units and Properties</a>
+      <a href="tenants.html" class="active">Tenants and Contracts</a>
+      <a href="receipts.html">Payments</a>
+      <a href="#">Repair Requests</a>
+      <a href="#">Reports</a>
+    </nav>
+    <button id="logoutButton" class="logout">Log out</button>
+  </aside>
 
-  <h3>All contracts</h3>
-  <select id="statusFilter" onchange="load()">
-    <option value="">All statuses</option>
-    <option>Active</option>
-    <option>Ended</option>
-    <option>Terminated</option>
-  </select>
+  <main class="content">
+    <h1>Tenants and Contracts</h1>
 
-  <table border="1" cellpadding="6">
-    <thead>
-      <tr><th>Tenant</th><th>Unit</th><th>Start</th><th>End</th><th>Rent</th><th>Status</th><th>Actions</th></tr>
-    </thead>
-    <tbody id="list"></tbody>
-  </table>
-  <p>Only one ACTIVE contract is allowed per unit.</p>
+    <div class="tabs">
+      <a class="tab" href="tenants.html">Tenants</a>
+      <a class="tab active" href="contracts.html">Contracts</a>
+    </div>
+
+    <div class="form-panel open">
+      <h3>New contract</h3>
+      <div class="form-grid">
+        <label>Tenant <select id="tenant"></select></label>
+        <label>Unit <select id="unit" onchange="fillRent()"></select></label>
+        <label>Start date <input id="start" type="date"></label>
+        <label>End date <input id="end" type="date"></label>
+        <label>Monthly rent <input id="rent" type="number" placeholder="0.00"></label>
+        <label>Security deposit <input id="deposit" type="number" placeholder="0.00"></label>
+        <label>Due day (1-28) <input id="dueDay" type="number" value="5"></label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="save()">Save contract</button>
+      </div>
+      <p id="msg" class="form-msg"></p>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>All contracts</h2>
+        <div class="toolbar">
+          <select id="statusFilter" onchange="load()">
+            <option value="">All statuses</option>
+            <option>Active</option>
+            <option>Ended</option>
+            <option>Terminated</option>
+          </select>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Tenant</th><th>Unit</th><th>Start</th><th>End</th><th>Rent</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="note">Only one active contract is allowed per unit.</p>
+    </section>
+  </main>
 
 <script>
 let unitsData = [];
@@ -70,17 +107,21 @@ function fillRent() {
 async function load() {
   const status = document.getElementById('statusFilter').value;
   const rows = await api('/api/contracts?status=' + encodeURIComponent(status));
+  if (!rows.length) {
+    document.getElementById('list').innerHTML = '<tr><td colspan="7" class="empty">No contracts found.</td></tr>';
+    return;
+  }
   document.getElementById('list').innerHTML = rows.map(c => `
     <tr>
       <td>${esc(c.tenant)}</td>
       <td>${esc(c.property)} - ${esc(c.unit_name)}</td>
       <td>${esc(c.start_date)}</td>
       <td>${esc(c.end_date)}</td>
-      <td>${esc(c.monthly_rent)}</td>
-      <td>${esc(c.status)}</td>
+      <td>PHP ${Number(c.monthly_rent).toFixed(2)}</td>
+      <td><span class="badge ${esc(String(c.status).toLowerCase())}">${esc(c.status)}</span></td>
       <td>${c.status === 'Active' ? `
-        <button onclick="renew(${c.contract_id})">Renew</button>
-        <button onclick="endContract(${c.contract_id})">End</button>` : ''}
+        <button class="btn btn-outline btn-sm" onclick="renew(${c.contract_id})">Renew</button>
+        <button class="btn btn-outline btn-sm" onclick="endContract(${c.contract_id})">End</button>` : ''}
       </td>
     </tr>`).join('');
 }
@@ -123,6 +164,11 @@ async function endContract(id) {
   await loadOptions();
   load();
 }
+
+document.getElementById('logoutButton').addEventListener('click', async () => {
+  const response = await fetch('/auth/logout', { method: 'POST' });
+  if (response.ok) window.location.href = '/login.html';
+});
 
 loadOptions();
 load();

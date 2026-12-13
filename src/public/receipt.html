@@ -1,35 +1,40 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Receipt - HouseTrack</title>
-  <style>
-    @media print {
-      .no-print { display: none; }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | Receipt</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <p class="no-print"><a href="/receipts.html">&larr; Back to receipts</a></p>
+  <main class="receipt-page">
+    <a href="/receipts.html" class="back-link no-print">&larr; Back to receipts</a>
 
-  <h1>HouseTrack</h1>
-  <h2>Official Receipt</h2>
-  <p id="msg" style="color:red"></p>
+    <div class="receipt-card">
+      <div class="receipt-header">
+        <h1>HouseTrack</h1>
+        <p>Official Receipt</p>
+      </div>
+      <p id="msg" class="error"></p>
 
-  <table id="receipt" border="1" cellpadding="6" style="display:none">
-    <tr><th>Receipt no.</th><td id="number"></td></tr>
-    <tr><th>Date issued</th><td id="issued"></td></tr>
-    <tr><th>Tenant</th><td id="tenant"></td></tr>
-    <tr><th>Unit</th><td id="unit"></td></tr>
-    <tr><th>For</th><td id="due"></td></tr>
-    <tr><th>Payment date</th><td id="paydate"></td></tr>
-    <tr><th>Method</th><td id="method"></td></tr>
-    <tr><th>Reference no.</th><td id="ref"></td></tr>
-    <tr><th>Amount paid</th><td id="amount"></td></tr>
-    <tr><th>Issued by</th><td id="by"></td></tr>
-  </table>
+      <table id="receipt" class="receipt-table" style="display:none">
+        <tr><th>Receipt no.</th><td id="number"></td></tr>
+        <tr><th>Date issued</th><td id="issued"></td></tr>
+        <tr><th>Tenant</th><td id="tenant"></td></tr>
+        <tr><th>Unit</th><td id="unit"></td></tr>
+        <tr><th>For</th><td id="due"></td></tr>
+        <tr><th>Payment date</th><td id="paydate"></td></tr>
+        <tr><th>Method</th><td id="method"></td></tr>
+        <tr><th>Reference no.</th><td id="ref"></td></tr>
+        <tr><th>Issued by</th><td id="by"></td></tr>
+        <tr class="total"><th>Amount paid</th><td id="amount"></td></tr>
+      </table>
+    </div>
 
-  <p class="no-print"><button onclick="window.print()">Print</button></p>
+    <div class="receipt-actions no-print">
+      <button class="btn btn-primary" onclick="window.print()">Print receipt</button>
+    </div>
+  </main>
 
 <script>
 function set(id, value) {
