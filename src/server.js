@@ -33,10 +33,15 @@ app.use('/api/contracts', requireRole('Owner'), require('./routes/contracts'));
 app.use('/api/receipts', require('./routes/receipts'));
 app.use('/api/repairs', require('./routes/repairs'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/dues', require('./routes/dues'));
+app.use('/api/payments', require('./routes/payments'));
 
 // Protected page (must be BEFORE static files)
 app.get('/dashboard.html', requireLogin, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
+});
+app.get('/payments.html', requireLogin, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'payments.html'));
 });
 
 // Public files

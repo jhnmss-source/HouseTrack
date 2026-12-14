@@ -23,5 +23,6 @@ exports.requireRole = (...roles) => (req, res, next) => {
     return res.status(403).sendFile(path.join(__dirname, '..', 'public', '403.html'));
   }
 
+  req.user = user;
   next();
 };

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HouseTrack | My Payments</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar" data-page="payments"></aside>
+
+  <main class="content">
+    <h1>My Payments</h1>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Outstanding dues</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>For</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th><th class="actions"></th></tr></thead>
+          <tbody id="dues"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="form-panel" id="paymentPanel">
+      <h3 id="paymentTitle">Submit payment</h3>
+      <div class="form-grid">
+        <label>Payment date <span class="req">*</span><input id="paymentDate" type="date"></label>
+        <label>Amount <span class="req">*</span><input id="paymentAmount" type="number" min="0.01" step="0.01"></label>
+        <fieldset class="span-all" style="border:0">
+          <legend>Payment method <span class="req">*</span></legend>
+          <div id="paymentMethods" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button type="button" class="btn btn-outline payment-method selected" data-method="Cash" aria-pressed="true">Cash</button>
+            <button type="button" class="btn btn-outline payment-method" data-method="GCash" aria-pressed="false">GCash</button>
+            <button type="button" class="btn btn-outline payment-method" data-method="Bank Transfer" aria-pressed="false">Bank Transfer</button>
+          </div>
+        </fieldset>
+        <label>Reference number <span class="hint" id="referenceHint">(required for GCash and Bank Transfer)</span>
+          <input id="paymentReference" maxlength="60">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" id="submitPayment" onclick="submitPayment()">Submit payment</button>
+        <button class="btn btn-outline" onclick="closePayment()">Cancel</button>
+      </div>
+      <p id="paymentMsg" class="form-msg"></p>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Payment history</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>For</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th class="actions"></th></tr></thead>
+          <tbody id="payments"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+<script src="js/layout.js"></script>
+<script>
+const { esc, peso, fmtDate, todayManila, skeleton, emptyRow, api, toast } = HT;
+let selectedDueId = null;
+let selectedPaymentMethod = 'Cash';
+
+async function init() {
+  let session;
+  try { session = await HT.session; } catch { return; }
+  if (session.role !== 'Tenant') {
+    location.replace(session.role === 'Owner' || session.role === 'System Administrator'
+      ? 'receipts.html'
+      : 'dashboard.html');
+    return;
+  }
+  document.getElementById('paymentDate').value = todayManila();
+  document.getElementById('paymentDate').max = todayManila();
+  selectPaymentMethod('Cash');
+  await loadDues();
+  await loadPayments();
+}
+
+async function loadDues() {
+  const list = document.getElementById('dues');
+  skeleton(list, 7);
+  let data;
+  try { data = await api('/api/dues'); } catch {
+    list.innerHTML = emptyRow(7, 'Could not load dues.');
+    return;
+  }
+  if (data.error) { list.innerHTML = emptyRow(7, data.error); return; }
+  const outstanding = data.filter((d) =>
+    d.status !== 'Paid' &&
+    Number(d.pending_amount || 0) < Number(d.balance || d.amount)
+  );
+  list.innerHTML = outstanding.length ? outstanding.map((d) => {
+    const pending = Number(d.pending_amount || 0);
+    const payable = Math.max(0, Number(d.balance) - pending);
+    return `
+    <tr>
+      <td><strong>${esc(d.description)}</strong><div class="sub">${esc(d.property_name)} · ${esc(d.unit_name)}</div></td>
+      <td>${esc(fmtDate(d.due_date))}</td>
+      <td class="num">${peso(d.amount)}</td>
+      <td class="num">${peso(d.amount_paid)}</td>
+      <td class="num"><strong>${peso(d.balance)}</strong></td>
+      <td><span class="badge ${d.status === 'Overdue' ? 'overdue' : pending > 0 ? 'pending' : ''}">${pending > 0 ? 'Pending verification' : esc(d.status)}</span></td>
+      <td class="actions">
+        ${pending > 0 ? `<span class="muted">${peso(pending)} pending</span>` : ''}
+        ${payable > 0 ? `<button class="btn btn-primary btn-sm" onclick="openPayment(${d.due_id}, ${payable})">Pay ${peso(payable)}</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('')
+    : emptyRow(7, 'You have no outstanding dues.');
+}
+
+async function loadPayments() {
+  const list = document.getElementById('payments');
+  skeleton(list, 7);
+  let data;
+  try { data = await api('/api/payments'); } catch {
+    list.innerHTML = emptyRow(7, 'Could not load payments.');
+    return;
+  }
+  if (data.error) { list.innerHTML = emptyRow(7, data.error); return; }
+  list.innerHTML = data.length ? data.map((p) => `
+    <tr>
+      <td>${esc(fmtDate(p.payment_date))}</td>
+      <td>${esc(p.description)}</td>
+      <td class="num">${peso(p.amount)}</td>
+      <td>${esc(p.method)}</td>
+      <td class="muted">${esc(p.reference_number || '—')}</td>
+      <td><span class="badge ${p.status === 'Verified' ? 'resolved' : p.status === 'Rejected' ? 'rejected' : 'pending'}">${esc(p.status)}</span></td>
+      <td class="actions">${p.receipt_id ? `<a href="/receipt.html?id=${encodeURIComponent(p.receipt_id)}">Receipt</a>` : ''}</td>
+    </tr>`).join('')
+    : emptyRow(7, 'No payments submitted yet.');
+}
+
+function openPayment(dueId, balance) {
+  selectedDueId = dueId;
+  document.getElementById('paymentTitle').textContent = 'Submit payment';
+  document.getElementById('paymentAmount').value = balance.toFixed(2);
+  document.getElementById('paymentAmount').max = balance.toFixed(2);
+  document.getElementById('paymentReference').value = '';
+  document.getElementById('paymentMsg').textContent = '';
+  selectPaymentMethod('Cash');
+  document.getElementById('paymentPanel').classList.add('open');
+  document.getElementById('paymentAmount').focus();
+}
+
+function closePayment() {
+  selectedDueId = null;
+  document.getElementById('paymentPanel').classList.remove('open');
+}
+
+async function submitPayment() {
+  if (!selectedDueId) return;
+  const btn = document.getElementById('submitPayment');
+  btn.disabled = true;
+  try {
+    const data = await api('/api/payments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        due_id: selectedDueId,
+        amount: document.getElementById('paymentAmount').value,
+        payment_date: document.getElementById('paymentDate').value,
+        method: selectedPaymentMethod,
+        reference_number: document.getElementById('paymentReference').value
+      })
+    });
+    if (data.error) { document.getElementById('paymentMsg').textContent = data.error; return; }
+    toast('Payment submitted for verification');
+    closePayment();
+    await Promise.all([loadDues(), loadPayments()]);
+  } catch { /* api shows connection errors */ } finally {
+    btn.disabled = false;
+  }
+}
+
+function selectPaymentMethod(method) {
+  selectedPaymentMethod = method;
+  document.querySelectorAll('.payment-method').forEach((item) => {
+    const selected = item.dataset.method === method;
+    item.classList.toggle('selected', selected);
+    item.classList.toggle('btn-primary', selected);
+    item.classList.toggle('btn-outline', !selected);
+    item.setAttribute('aria-pressed', String(selected));
+  });
+  document.getElementById('referenceHint').textContent =
+    method === 'Cash' ? '(not required for Cash)' : '(required)';
+}
+
+document.querySelectorAll('.payment-method').forEach((button) => {
+  button.addEventListener('click', () => selectPaymentMethod(button.dataset.method));
+});
+
+init();
+</script>
+</body>
+</html>

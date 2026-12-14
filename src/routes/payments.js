@@ -1,7 +1,7 @@
 // routes/payments.js: payments, verification and receipts. Mount at /api/payments
 const router = require('express').Router();
 const db = require('../db');
-const { requireRole } = require('../middleware/auth');
+const { requireRole } = require('../middleware/guards');
 const {
   HttpError, handle, cents, todayManila, isRealDate, withTransaction,
   getSetting, logAudit, verifiedTotal, recalcDueStatus, issueReceipt,
@@ -32,7 +32,8 @@ router.get('/', requireRole('Tenant', ...STAFF), handle(async (req, res) => {
   }
   const [rows] = await db.query(
     `SELECT p.payment_id, p.due_id, d.description, p.amount, p.payment_date, p.method,
-            p.reference_number, p.proof_path, p.status, u.full_name AS tenant_name, un.unit_name, r.receipt_number
+            p.reference_number, p.proof_path, p.status, u.full_name AS tenant_name, un.unit_name,
+            r.receipt_id, r.receipt_number
      FROM payments p
      JOIN dues d ON d.due_id = p.due_id
      JOIN rental_contracts rc ON rc.contract_id = d.contract_id
@@ -77,7 +78,20 @@ router.post('/', requireRole('Tenant', ...STAFF), handle(async (req, res) => {
     if (due.status === 'Paid') throw new HttpError(409, 'This due is already fully paid');
 
     const balance = cents(due.amount) - cents(await verifiedTotal(conn, due.due_id));
-    if (cents(amt) > balance) throw new HttpError(400, `Amount exceeds the remaining balance of ${peso(balance / 100)}`);
+    let availableBalance = balance;
+    if (req.user.role === 'Tenant') {
+      const [[pending]] = await conn.query(
+        `SELECT COALESCE(SUM(amount), 0) AS pending
+         FROM payments
+         WHERE due_id = ? AND status = 'Pending'`,
+        [due.due_id]
+      );
+      availableBalance = balance - cents(pending.pending);
+      if (availableBalance <= 0) {
+        throw new HttpError(409, 'This due already has a payment awaiting verification');
+      }
+    }
+    if (cents(amt) > availableBalance) throw new HttpError(400, `Amount exceeds the remaining balance of ${peso(availableBalance / 100)}`);
 
     const [ins] = await conn.query(
       `INSERT INTO payments (due_id, amount, payment_date, method, reference_number, proof_path, status, recorded_by)

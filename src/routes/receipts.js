@@ -32,6 +32,11 @@ router.get('/', async (req, res) => {
         const where = [];
         const values = [];
 
+        if (req.session.user.role === 'Tenant') {
+            where.push('tu.user_id = ?');
+            values.push(req.session.user.user_id);
+        }
+
         if (q && q.trim()) {
             where.push(
                 '(r.receipt_number LIKE ? OR tu.full_name LIKE ? OR un.unit_name LIKE ?)'
@@ -76,9 +81,15 @@ router.get('/', async (req, res) => {
 // VIEW ONE
 router.get('/:id', async (req, res) => {
     try {
+        const where = ['r.receipt_id = ?'];
+        const values = [req.params.id];
+        if (req.session.user.role === 'Tenant') {
+            where.push('tu.user_id = ?');
+            values.push(req.session.user.user_id);
+        }
         const [results] = await db.query(
-            BASE_SQL + ' WHERE r.receipt_id = ? LIMIT 1',
-            [req.params.id]
+            BASE_SQL + ` WHERE ${where.join(' AND ')} LIMIT 1`,
+            values
         );
 
         if (results.length === 0) {

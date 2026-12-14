@@ -50,9 +50,10 @@ INSERT INTO dues (due_id, contract_id, description, billing_month, amount, due_d
 (5,  2, 'Rent - October 2026',   '2026-10-01', 6500.00, '2026-10-05', 'Paid'),
 (6,  2, 'Rent - November 2026',  '2026-11-01', 6500.00, '2026-11-05', 'Partially Paid'),
 (7,  3, 'Rent - October 2026',   '2026-10-01', 8000.00, '2026-10-10', 'Paid'),
-(8,  3, 'Rent - November 2026',  '2026-11-01', 8000.00, '2026-11-10', 'Unpaid'),
+(8,  3, 'Rent - November 2026',  '2026-11-01', 5000.00, '2026-11-10', 'Unpaid'),
 (9,  4, 'Rent - October 2026',   '2026-10-01', 9500.00, '2026-10-05', 'Paid'),
-(10, 4, 'Rent - November 2026',  '2026-11-01', 9500.00, '2026-11-05', 'Overdue');
+(10, 4, 'Rent - November 2026',  '2026-11-01', 9500.00, '2026-11-05', 'Overdue'),
+(11, 3, 'Rent - December 2026',  '2026-12-01', 7000.00, '2026-12-10', 'Overdue');
 
 -- payments (recorded by the Owner or System Administrator)
 INSERT INTO payments (payment_id, due_id, amount, payment_date, method, reference_number, status, recorded_by) VALUES
@@ -63,8 +64,7 @@ INSERT INTO payments (payment_id, due_id, amount, payment_date, method, referenc
 (5, 5, 6500.00, '2026-10-06', 'GCash',         'GC-20261006-022', 'Verified', 1),
 (6, 6, 3000.00, '2026-11-07', 'Cash',          NULL,              'Verified', 1),
 (7, 7, 8000.00, '2026-10-09', 'Bank Transfer', 'BT-20261009-031', 'Verified', 2),
-(8, 9, 9500.00, '2026-10-04', 'Cash',          NULL,              'Verified', 1),
-(9, 8, 8000.00, '2026-11-24', 'GCash',         'GC-20261124-045', 'Pending',  2);
+(8, 9, 9500.00, '2026-10-04', 'Cash',          NULL,              'Verified', 1);
 
 -- receipts (issued only for verified payments)
 INSERT INTO receipts (receipt_id, payment_id, receipt_number, issued_by) VALUES
