@@ -9,83 +9,104 @@
 </head>
 <body>
 
-    <aside class="sidebar">
-        <div class="brand">
-            <h2>HouseTrack</h2>
-            <span>Owner</span>
-        </div>
+    <!-- SIDEBAR -->
+    <aside class="sidebar" data-page="units"></aside>
 
-        <nav>
-            <a href="dashboard.html">Dashboard</a>
-            <a href="units.html">Units</a>
-            <a href="properties.html" class="active">Properties</a>
-            <a href="tenants.html">Tenants and Contracts</a>
-            <a href="receipts.html">Payments</a>
-            <a href="repairs.html">Repair Requests</a>
-            <a href="reports.html">Reports</a>
-        </nav>
-
-        <button id="logoutButton" class="logout">Log out</button>
-    </aside>
-
+    <!-- MAIN CONTENT -->
     <main class="content">
 
-        <h1>Properties</h1>
-        <p>Manage your rental properties and their information.</p>
+        <h1>Units and Properties</h1>
 
-        <div class="toolbar">
-            <input
-                type="text"
-                id="search"
-                placeholder="Search property name..."
-            >
-
-            <button class="btn btn-primary" onclick="openForm()">
-                Add Property
-            </button>
+        <!-- TABS -->
+        <div class="tabs">
+            <a href="units.html" class="tab">Units</a>
+            <a href="properties.html" class="tab active">Properties</a>
         </div>
 
-        <!-- PROPERTY FORM -->
+        <!-- TOOLBAR -->
+        <div class="toolbar">
+
+            <div class="search">
+                <svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-3.5-3.5"/>
+                </svg>
+
+                <input
+                    id="search"
+                    type="search"
+                    placeholder="Search property name"
+                    aria-label="Search property name"
+                >
+            </div>
+
+            <span class="spacer"></span>
+
+            <button class="btn btn-primary" onclick="openForm()">
+                Add property
+            </button>
+
+        </div>
+
+        <!-- ADD / EDIT FORM -->
         <div class="form-panel" id="formPanel">
 
-            <h3 id="formTitle">Add Property</h3>
+            <h3 id="formTitle">Add property</h3>
 
             <div class="form-grid">
 
-                <input
-                    type="text"
-                    id="propertyName"
-                    placeholder="Property name"
-                >
+                <label>
+                    Property name <span class="req">*</span>
+                    <input
+                        id="name"
+                        type="text"
+                        placeholder="e.g. Main Apartment"
+                    >
+                </label>
 
-                <input
-                    type="text"
-                    id="address"
-                    placeholder="Property address"
-                >
+                <label>
+                    Address <span class="req">*</span>
+                    <input
+                        id="address"
+                        type="text"
+                        placeholder="Enter property address"
+                    >
+                </label>
 
-                <input
-                    type="number"
-                    id="description"
-                    placeholder="Number of floors"
-                    min="1"
-                >
+                <label>
+                    Number of floors <span class="req">*</span>
+                    <input
+                        id="floors"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="e.g. 2"
+                    >
+                </label>
 
-                <textarea
-                    id="details"
-                    placeholder="Property description"
-                ></textarea>
+                <label class="span-all">
+                    Description <span class="hint">(optional)</span>
+                    <input
+                        id="description"
+                        type="text"
+                        placeholder="Enter property description"
+                    >
+                </label>
 
             </div>
 
             <div class="form-actions">
-                <button class="btn btn-primary" onclick="saveProperty()">
+
+                <button class="btn btn-primary" id="saveBtn" onclick="save()">
                     Save
                 </button>
 
                 <button class="btn btn-outline" onclick="resetForm()">
                     Cancel
                 </button>
+
             </div>
 
             <p id="msg" class="form-msg"></p>
@@ -95,32 +116,293 @@
         <!-- PROPERTY TABLE -->
         <section class="panel">
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>Property ID</th>
-                        <th>Property Name</th>
-                        <th>Address</th>
-                        <th>Floors</th>
-                        <th>Description</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+            <div class="table-wrap">
 
-                <tbody id="list">
-                    <tr>
-                        <td colspan="6" class="empty">
-                            Loading properties...
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Property name</th>
+                            <th>Address</th>
+                            <th>Floors</th>
+                            <th>Description</th>
+                            <th class="actions">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="propertyTable"></tbody>
+                </table>
+
+            </div>
 
         </section>
 
     </main>
 
-    <script src="js/properties.js"></script>
+    <!-- JAVASCRIPT -->
+    <script src="js/layout.js"></script>
+
+    <script>
+    const { esc, skeleton, emptyRow, api, toast } = HT;
+
+    let editId = null;
+    let properties = [];
+
+    // LOAD PROPERTIES
+    async function load() {
+        const table = document.getElementById('propertyTable');
+
+        skeleton(table, 5);
+
+        try {
+            const data = await api('/api/properties');
+
+            if (data.error) {
+                table.innerHTML = emptyRow(5, data.error);
+                return;
+            }
+
+            properties = Array.isArray(data)
+                ? data
+                : data.properties || [];
+
+            render();
+
+        } catch (error) {
+            console.error('Load properties error:', error);
+            table.innerHTML = emptyRow(5, 'Could not load properties.');
+        }
+    }
+
+    // DISPLAY PROPERTIES
+    function render() {
+        const search = document.getElementById('search')
+            .value.trim().toLowerCase();
+
+        const filtered = properties.filter((p) =>
+            String(p.name || p.property_name || '')
+                .toLowerCase()
+                .includes(search)
+        );
+
+        document.getElementById('propertyTable').innerHTML =
+            filtered.length
+                ? filtered.map((p) => `
+                    <tr>
+                        <td>
+                            <strong>${esc(p.name || p.property_name || '')}</strong>
+                        </td>
+
+                        <td class="muted">
+                            ${esc(p.address || '-')}
+                        </td>
+
+                        <td>
+                            ${esc(p.floors ?? '-')}
+                        </td>
+
+                        <td class="muted">
+                            ${esc(p.description || '-')}
+                        </td>
+
+                        <td class="actions">
+                            <button
+                                class="btn btn-outline btn-sm"
+                                onclick="edit(${Number(p.property_id)})">
+                                Edit
+                            </button>
+
+                            <button
+                                class="btn btn-outline btn-sm"
+                                onclick="archive(${Number(p.property_id)})">
+                                Archive
+                            </button>
+                        </td>
+                    </tr>
+                `).join('')
+                : emptyRow(
+                    5,
+                    properties.length
+                        ? 'No properties match your search.'
+                        : 'No properties yet. Add your first one.'
+                );
+    }
+
+    // OPEN ADD FORM
+    function openForm() {
+        resetForm();
+
+        document.getElementById('formPanel').classList.add('open');
+
+        document.getElementById('name').focus();
+
+        document.getElementById('formPanel').scrollIntoView({
+            behavior: 'smooth',
+            block: 'center'
+        });
+    }
+
+    // SAVE PROPERTY
+    async function save() {
+        const btn = document.getElementById('saveBtn');
+        const msg = document.getElementById('msg');
+
+        const body = {
+            name: document.getElementById('name').value.trim(),
+            address: document.getElementById('address').value.trim(),
+            floors: document.getElementById('floors').value,
+            description: document.getElementById('description').value.trim()
+        };
+
+        msg.textContent = '';
+
+        if (!body.name || !body.address || !body.floors) {
+            msg.textContent = 'Please fill in all required fields.';
+            return;
+        }
+
+        const floors = Number(body.floors);
+
+        if (!Number.isInteger(floors) || floors < 1) {
+            msg.textContent = 'Number of floors must be a whole number of at least 1.';
+            return;
+        }
+
+        body.floors = floors;
+
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+
+        try {
+            const data = await api(
+                editId
+                    ? '/api/properties/' + editId
+                    : '/api/properties',
+                {
+                    method: editId ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(body)
+                }
+            );
+
+            if (data.error || data.success === false) {
+                msg.textContent = data.error || data.message || 'Could not save property.';
+                return;
+            }
+
+            toast(editId ? 'Property updated' : 'Property added');
+
+            resetForm();
+            await load();
+
+        } catch (error) {
+            console.error('Save property error:', error);
+            msg.textContent = 'Something went wrong while saving the property.';
+
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Save';
+        }
+    }
+
+    // EDIT PROPERTY
+    function edit(id) {
+        const p = properties.find((x) =>
+            Number(x.property_id) === Number(id)
+        );
+
+        if (!p) {
+            toast('Property not found.', 'error');
+            return;
+        }
+
+        editId = p.property_id;
+
+        document.getElementById('formTitle').textContent = 'Edit property';
+
+        document.getElementById('name').value =
+            p.name || p.property_name || '';
+
+        document.getElementById('address').value = p.address || '';
+        document.getElementById('floors').value = p.floors || '';
+        document.getElementById('description').value = p.description || '';
+
+        document.getElementById('msg').textContent = '';
+
+        const panel = document.getElementById('formPanel');
+
+        panel.classList.remove('open');
+        void panel.offsetWidth;
+        panel.classList.add('open');
+
+        panel.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center'
+        });
+    }
+
+    // RESET FORM
+    function resetForm() {
+        editId = null;
+
+        document.getElementById('formTitle').textContent = 'Add property';
+
+        ['name', 'address', 'floors', 'description'].forEach((id) => {
+            document.getElementById(id).value = '';
+        });
+
+        document.getElementById('msg').textContent = '';
+
+        document.getElementById('formPanel').classList.remove('open');
+    }
+
+    // ARCHIVE PROPERTY
+    async function archive(id) {
+        const p = properties.find((x) =>
+            Number(x.property_id) === Number(id)
+        );
+
+        if (!p) {
+            toast('Property not found.', 'error');
+            return;
+        }
+
+        const ok = await HT.confirm({
+            title: `Archive ${p.name || p.property_name}?`,
+            message: 'It will be hidden from the list. You cannot undo this here.',
+            confirmText: 'Archive',
+            danger: true
+        });
+
+        if (!ok) return;
+
+        try {
+            const data = await api('/api/properties/' + id + '/archive', {
+                method: 'PATCH'
+            });
+
+            if (data.error || data.success === false) {
+                toast(data.error || data.message || 'Could not archive property.', 'error');
+                return;
+            }
+
+            toast('Property archived');
+            await load();
+
+        } catch (error) {
+            console.error('Archive property error:', error);
+            toast('Could not archive property.', 'error');
+        }
+    }
+
+    // SEARCH
+    document.getElementById('search').addEventListener('input', render);
+
+    // INITIAL LOAD
+    load();
+
+    </script>
 
 </body>
 </html>

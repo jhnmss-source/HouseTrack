@@ -22,8 +22,7 @@
     { page: 'receipts', href: 'receipts.html', label: 'Payments', icon: 'card', staff: true },
     { page: 'repairs', href: 'repairs.html', label: 'Repair Requests', icon: 'wrench', staff: false },
     { page: 'reports', href: 'reports.html', label: 'Reports', icon: 'chart', staff: true },
-  ];
-
+];
   // ---------- small helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
