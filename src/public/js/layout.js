@@ -20,6 +20,7 @@
     { page: 'units', href: 'units.html', label: 'Units and Properties', icon: 'building', staff: true },
     { page: 'tenants', href: 'tenants.html', label: 'Tenants and Contracts', icon: 'people', staff: true },
     { page: 'receipts', href: 'receipts.html', label: 'Payments', icon: 'card', staff: true },
+    { page: 'payments', href: 'payments.html', label: 'My Payments', icon: 'card', staff: false, tenant: true },
     { page: 'repairs', href: 'repairs.html', label: 'Repair Requests', icon: 'wrench', staff: false },
     { page: 'reports', href: 'reports.html', label: 'Reports', icon: 'chart', staff: true },
   ];
@@ -167,7 +168,7 @@
         <div><h2>HouseTrack</h2><span class="role" id="roleLabel"></span></div>
       </div>
       <nav aria-label="Main">
-        ${NAV.map((n) => `<a href="${n.href}" data-staff="${n.staff}" class="${n.page === current ? 'active' : ''}"
+        ${NAV.map((n) => `<a href="${n.href}" data-staff="${n.staff}" data-tenant="${n.tenant || false}" class="${n.page === current ? 'active' : ''}"
             ${n.page === current ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('')}
       </nav>
       <div class="user">
@@ -215,6 +216,7 @@
       document.getElementById('avatar').textContent = String(o.name || '?')
         .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
       if (!staff) nav.querySelectorAll('a[data-staff="true"]').forEach((a) => a.remove());
+      if (staff) nav.querySelectorAll('a[data-tenant="true"]').forEach((a) => a.remove());
       nav.classList.add('ready');
       return o;
     }).catch((err) => {

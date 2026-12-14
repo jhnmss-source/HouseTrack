@@ -1,7 +1,7 @@
 // routes/dues.js: dues (what tenants owe). Mount at /api/dues
 const router = require('express').Router();
 const db = require('../db');
-const { requireRole } = require('../middleware/auth');
+const { requireRole } = require('../middleware/guards');
 const { HttpError, handle, cents, todayManila, isRealDate, withTransaction, logAudit } = require('../utils/dueHelpers');
 
 const STAFF = ['Owner', 'System Administrator'];
@@ -12,7 +12,8 @@ const DUES_SELECT = `
   SELECT d.due_id, d.contract_id, d.description, d.billing_month, d.amount, d.due_date, d.status,
          t.tenant_id, u.full_name AS tenant_name, un.unit_name, pr.name AS property_name,
          COALESCE(p.paid, 0) AS amount_paid,
-         d.amount - COALESCE(p.paid, 0) AS balance
+         d.amount - COALESCE(p.paid, 0) AS balance,
+         COALESCE(q.pending, 0) AS pending_amount
   FROM dues d
   JOIN rental_contracts rc ON rc.contract_id = d.contract_id
   JOIN tenants t ON t.tenant_id = rc.tenant_id
@@ -20,7 +21,9 @@ const DUES_SELECT = `
   JOIN units un ON un.unit_id = rc.unit_id
   JOIN properties pr ON pr.property_id = un.property_id
   LEFT JOIN (SELECT due_id, SUM(amount) AS paid FROM payments WHERE status = 'Verified' GROUP BY due_id) p
-         ON p.due_id = d.due_id`;
+         ON p.due_id = d.due_id
+  LEFT JOIN (SELECT due_id, SUM(amount) AS pending FROM payments WHERE status = 'Pending' GROUP BY due_id) q
+         ON q.due_id = d.due_id`;
 
 // GET /api/dues?status=Overdue&tenant_id=1   (tenants only ever see their own dues)
 router.get('/', requireRole('Tenant', ...STAFF), handle(async (req, res) => {
